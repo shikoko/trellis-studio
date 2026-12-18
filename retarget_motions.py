@@ -66,8 +66,61 @@ def blend_crouch_pose(idle, crouched, weight, finger_parents=()):
     return pose
 
 
-def author(scene,target,target_mapping,requests,height,*,profile=None):
+def palm_alignment(target, source, target_hand, source_hand, target_roots, source_roots):
+    """Match five digit chains in their hand frames, independently of rest-pose arm angles."""
+    import numpy as np
+    from mathutils import Matrix
+
+    def samples(obj, hand, roots):
+        points = []
+        basis = obj.matrix_world.to_3x3()
+        for root in roots:
+            tip = root
+            for _ in range(2):
+                if not tip.children:
+                    return None
+                tip = max(tip.children, key=lambda child: child.length)
+            points.append([basis @ (p - hand.head_local) for p in (root.head_local, tip.head_local)])
+        points = np.array(points, dtype=float)
+        scale = np.linalg.norm(points)
+        if scale < 1.e-7 or not np.isfinite(scale):
+            return None
+        return points / scale
+
+    a, b = samples(target, target_hand, target_roots), samples(source, source_hand, source_roots)
+    if a is None or b is None:
+        return None
+    # Fit a proper rotation (no mirror) for each possible digit assignment.
+    permutations = list(itertools.permutations(range(5)))
+    ref = a.reshape(-1, 3)
+    candidates = b[np.array(permutations)].reshape(-1, 10, 3)
+    left, _, right = np.linalg.svd(candidates.transpose(0, 2, 1) @ ref)
+    left[:, :, 2] *= np.linalg.det(left @ right)[:, None]
+    turns = left @ right
+    errors = np.linalg.norm(candidates @ turns - ref, axis=(1, 2))
+    match = int(np.argmin(errors))
+    return permutations[match], Matrix(turns[match].T.tolist()).to_quaternion()
+
+
+def finger_rotation(pose, source_rest, key, parent, frame):
+    """Transfer local flexion into a Workshop hand with an existing resting curl."""
+    swing = (source_rest[parent] @ pose[parent]['rotation'].inverted() @
+             pose[key]['rotation'] @ source_rest[key].inverted())
+    swing.normalize()
+    if swing.w < 0:
+        swing.negate()
+    # A closed source fist can add over 70 degrees at each joint. Bound the
+    # extra curl smoothly to keep the pre-shaped fingers clear of the palm.
+    limit = math.radians(9 if key.endswith('_0') else 11)
+    swing = Quaternion(swing.axis, limit * math.tanh(.52 * swing.angle / limit))
+    return frame @ swing @ frame.inverted()
+
+
+def author(scene,target,target_mapping,requests,height,*,profile=None,workshop_hands=()):
     packs={};original_actions=set(bpy.data.actions);original_objects=set(bpy.data.objects)
+    palm_frames = {}
+    if not isinstance(workshop_hands, (list, tuple)):
+        workshop_hands = ()
     base_mapping=target_mapping.copy()
     twists = profile['twists'] if profile else {}
     for request in requests:
@@ -97,6 +150,11 @@ def author(scene,target,target_mapping,requests,height,*,profile=None):
             spoints=[source.matrix_world@b.head_local-source.matrix_world@source_hand.head_local for b in source_roots]
             tscale=max(sum(p.length for p in tpoints)/5,.001);sscale=max(sum(p.length for p in spoints)/5,.001)
             permutation=min(itertools.permutations(range(5)),key=lambda indices:sum((tpoints[i]/tscale-spoints[indices[i]]/sscale).length_squared for i in range(5)))
+            if side in workshop_hands:
+                match = palm_alignment(target, source, target_hand, source_hand, target_roots, source_roots)
+                if match is not None:
+                    permutation, turn = match
+                    palm_frames[recipe['source_pack'], side] = turn
             for finger,index in enumerate(permutation):
                 tb=target_roots[finger];sb=source_roots[index]
                 for segment in range(3):
@@ -125,6 +183,14 @@ def author(scene,target,target_mapping,requests,height,*,profile=None):
             authored.append(dict(id=request['id'],name=request['id'],duration_s=request['duration'],source='Legacy animation preserved'))
             continue
         source,actions,smap,mapping=packs[recipe['source_pack']]
+        fitted_digits = {}
+        for role in smap:
+            if '_finger_' in role:
+                side, _, digit, segment = role.split('_')
+                turn = palm_frames.get((recipe['source_pack'], side))
+                if turn is not None:
+                    parent = side + '_hand' if segment == '0' else f'{side}_finger_{digit}_{int(segment)-1}'
+                    fitted_digits[role] = (parent, turn)
         finger_parents = []
         if recipe.get('composite') == 'crouch' and profile and profile['articulated_fingers']:
             source_roles = {name: role for role, name in smap.items()}
@@ -170,7 +236,12 @@ def author(scene,target,target_mapping,requests,height,*,profile=None):
                 key=target_to_semantic.get(b.name)
                 parent_rest=rest[b.parent.name] if b.parent else target.matrix_world.to_quaternion()
                 parent_pose=desired[b.parent.name] if b.parent else target.matrix_world.to_quaternion()
-                if key in pose and key in src_rest:
+                if key in fitted_digits:
+                    parent, turn = fitted_digits[key]
+                    local = (finger_rotation(pose, src_rest, key, parent, turn)
+                             if key in pose and parent in pose else Quaternion())
+                    world = parent_pose @ parent_rest.inverted() @ local @ rest[b.name]
+                elif key in pose and key in src_rest:
                     world=pose[key]['rotation']@src_rest[key].inverted()@rest[b.name]
                     if any(key.endswith('_'+part) for part in ('arm','forearm','hand','leg','shin')):
                         axis=world@Vector((0,1,0));source_axis=pose[key]['rotation']@Vector((0,1,0))

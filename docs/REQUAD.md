@@ -1,5 +1,7 @@
 # Editable quad topology with ReQuad
 
+For an assembled humanoid with a separate portrait and generated fingers, open [Character Workshop](CHARACTER_WORKSHOP.md) on the saved master and choose **Retopology → ReQuad · Organic**. That workflow adds regional density, optional preservation of Workshop finger loops and a PBR transfer with separate atlases.
+
 **Prepare → ReQuad** creates a separate copy of a static model in Studio Desktop. The Blender scene stores the editable mesh. The GLB contains the matching triangulated surface for preview, rigging and interchange. Use **Wireframe** on the prepared copy to see native edges without the GLB triangle diagonals.
 
 ## Optional setup

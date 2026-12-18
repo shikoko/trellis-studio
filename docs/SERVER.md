@@ -108,6 +108,12 @@ Users can select **Usage** from the account menu. The server queue schedules
 jobs across accounts. Disabling an account blocks sign-in and keeps its library.
 Administrators can adjust quotas and credits from **Administration**.
 
+The experimental [Character Workshop](CHARACTER_WORKSHOP.md) is available to
+administrators in their own library. Assemblies and retopology jobs run in
+the server queue with storage reservations. Adaptive and QuadriFlow use the
+host Blender installation. To use the optional ReQuad extension, download
+the master GLB and import it into a configured Studio Desktop library.
+
 ## Connect a script or MCP client
 
 Create a personal key in **My account → Security → API keys**. The key

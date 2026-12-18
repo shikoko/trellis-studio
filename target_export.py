@@ -207,7 +207,7 @@ def export_asset(source,destination,target,notify=lambda fraction,stage:None,*,p
         if target == 'blender':
             from requad_runtime import trusted_native
             native = source/'requad-source.blend'
-            if not native.is_file() and settings.get('source_kind')=='requad':
+            if not native.is_file() and settings.get('source_kind') in ('requad','character_copy'):
                 native = source/'model.blend'
             if trusted_native(native):
                 command.append(str(native.resolve()))

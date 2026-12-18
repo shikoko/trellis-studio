@@ -10,6 +10,7 @@ import {createHdMasterFinishing} from './hd-master-finishing.js?v=detail-refinem
 import {createFaceRefinement} from './face-refine.js?v=studio-timing';
 import {createReferenceRetexture} from './reference-retexture.js?v=local-retexture-polish';
 import {createSculptWorkshop} from './sculpt-workshop.js?v=sculpt-selective-1';
+import {createCharacterWorkshop} from './character-workshop.js?v=cw-2';
 import {button,el} from './workbench-ui.js?v=3.4.0';
 export async function createStudioWorkbench(context){
  const {getJob,tools}=context;
@@ -24,6 +25,10 @@ export async function createStudioWorkbench(context){
  const queueButton=button('Queue','list','rail-button',()=>queue.open());queueButton.id='queueTab';queueButton.append(el('b','',''));queueButton.lastChild.id='queueCount';document.querySelector('.rail-status')?.before(queueButton);if(!queueButton.parentNode)document.getElementById('rigTab').after(queueButton);
  const prepareButton=button('Prepare','sliders','secondary');prepareButton.id='prepareModel';prepareButton.setAttribute('aria-haspopup','menu');document.getElementById('compareModel').before(prepareButton);const menu=el('div','wb-popover');menu.id='prepareMenu';menu.setAttribute('popover','auto');menu.setAttribute('role','menu');document.body.append(menu);
  let orientationButton,orientationHint;
+ const character=createCharacterWorkshop(context);
+ const characterButton=button('Character Workshop','skeleton','wb-menu-item',()=>{menu.hidePopover();character.open(getJob());});
+ characterButton.id='prepareCharacter';characterButton.hidden=true;
+ characterButton.append(el('small','','Fit a head and hands, then prepare a game copy'));menu.append(characterButton);
  for(const [mode,title,glyph,description] of [
    ['lod','Automatic LODs','layers','Reduce detail for distance'],
    ['orientation','Orientation & ground','compass','Rotate the model and place its pivot'],
@@ -72,8 +77,12 @@ export async function createStudioWorkbench(context){
  const libraryButton=button('','more','secondary');libraryButton.id='libraryTools';libraryButton.title='Collection tools';libraryButton.setAttribute('aria-label','Collection tools');libraryButton.setAttribute('aria-haspopup','menu');document.querySelector('.library-actions').append(libraryButton);const libraryMenu=el('div','wb-popover');libraryMenu.setAttribute('popover','auto');libraryMenu.setAttribute('role','menu');document.body.append(libraryMenu);for(const[title,glyph,callback]of [['Collections & folders','folder',()=>workspace.open()],['Prepare image batch','image',()=>queue.open(true)],['Back up & transfer','download',()=>transfer.open()]])libraryMenu.append(button(title,glyph,'wb-menu-item',()=>{libraryMenu.hidePopover();callback();}));libraryButton.onclick=()=>{libraryMenu.showPopover();const r=libraryButton.getBoundingClientRect();libraryMenu.style.left=Math.max(10,Math.min(innerWidth-280,r.right-260))+'px';libraryMenu.style.top=r.bottom+8+'px';};
  let queueTick=0, hasMasterFinishing=false;await workspace.init();return {
   queue,workspace,history,prepare,presentation,transfer,finishingBoard,textureProjection,bakedGameCopy,retexture,sculpt,
+  openCharacter(job,resume=false){
+   if(!characterButton.hidden&&canOrientModel(job))character.open(job,null,resume);
+  },
   setCapabilities(status){
    quadButton.hidden=status.requad!==true;
+   characterButton.hidden=status.character_workshop!==true;
    reduceButton.hidden=!status.features?.includes('reduce_mesh');
    sculptButton.hidden=!status.features?.includes('sculpt_workshop');
    faceButton.hidden = !status.features?.includes('face_refinement');
@@ -89,6 +98,7 @@ export async function createStudioWorkbench(context){
    quadButton.title=quadButton.disabled?'Select the original unrigged model':'Create an editable quad mesh';
    reduceButton.disabled=!canOrientModel(job);
    sculptButton.disabled=!canOrientModel(job);
+   characterButton.disabled=!canOrientModel(job);
    retextureButton.disabled=!job||job.state!=='done'||Boolean(job.media?.bones)||Boolean(job.media?.animated);
    const orientationLabel=orientationButton.disabled?'Available for static models':'Rotate the model and place its pivot';
    if(orientationHint.textContent!==orientationLabel)orientationHint.textContent=orientationLabel;

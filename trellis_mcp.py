@@ -14,6 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from starlette.responses import JSONResponse
 from api_contract import CreatureRigCompletion, CreatureMotion
+from character_project import Project as CharacterProject
 from api_contract import (
     Animation, AnimationBatch, AnimationRemoval, Assign, BakedGameCopy, Export, Folder, Game, Generation, Identifier, ImportModel,
     GeneratedAnimationCreate, GeneratedAnimationApply, SaveModelAnimation,
@@ -205,6 +206,16 @@ async def queue_texture_projection(model_id: Identifier, recipe: TextureProjecti
     """Project into the base color of a linked copy. Use {"method":"generation_views"} for Pixel Match with verified Pixal3D cameras. For the saved TRELLIS.2 cutout, use {"method":"generation_reference"} plus the aligned camera, source_rect and target_rect. Studio's Auto Align can estimate this alignment. Manual one- and two-view recipes require a saved reference or upload ID for each view. Use linked_selection with four matching points per image for affine alignment, and source_polygon for a freeform outline. Poll get_model."""
     return await api('POST', f'/models/{model_id}/texture-projection',
                      recipe.model_dump(mode='json', exclude_none=True))
+
+@tool(read=True)
+async def get_character_workshop_options(model_id: Identifier) -> dict[str, Any]:
+    """Inspect one static body, head or master. Returns SHA-256, triangle counts, saved settings and local Blender and ReQuad availability. Desktop and Server administrators only."""
+    return await api('GET', f'/models/{model_id}/character')
+
+@tool()
+async def queue_character_workshop(model_id: Identifier, recipe: CharacterProject) -> dict[str, Any]:
+    """Build a separate static character master from a body and optional head or hands, or optimize a saved master. Use the editor's project settings and model hashes. Positions are Y-up in body heights from the floor. Angles are XYZ degrees. Poll get_model and visually inspect cuts, skin and fingers before rigging."""
+    return await api('POST', f'/models/{model_id}/character', recipe.model_dump(mode='json'))
 
 @tool(read=True)
 async def get_baked_game_copy_options(model_id: Identifier) -> dict[str, Any]:

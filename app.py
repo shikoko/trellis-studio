@@ -143,6 +143,9 @@ def stop_worker():
             pass
     if alive:
         psutil.wait_procs(alive, timeout=5)
+    if ACTIVE and not WORKSPACE_CONFIG and (OUTPUT / ACTIVE / 'character.json').is_file():
+        from character_api import clear_interrupted_inputs
+        clear_interrupted_inputs(OUTPUT, ACTIVE)
 
 @asynccontextmanager
 async def lifespan(app):
@@ -188,6 +191,7 @@ def job_path(identifier):
     return folder
 
 PREPARED_OUTPUT_KINDS = ('unirig', 'animation_copy', 'texture_projection', 'baked_game_copy',
+                         'character_master', 'character_copy',
                          'multiview_texture_refinement', 'reference_retexture', 'face_refinement', 'sculpt_copy', 'reduce', 'requad', RIG_REFINEMENT)
 
 
@@ -402,13 +406,15 @@ def status():
                 resolution=DEFAULT_GENERATION['resolution'], default_profile=DEFAULT_PROFILE, local=True, studio_version=VERSION,source_revision=SOURCE_REVISION,ui_revision=UI_REVISION,multi_view=pixal3d['ready'],pixal3d=pixal3d,
                 generation_methods=generation_methods, create_master_finishing=create_master_finishing_capabilities(),
                 requad=not WORKSPACE_CONFIG and requad_available(),
+                character_workshop=not WORKSPACE_CONFIG or bool(WORKSPACE_CONFIG.get('character_access')),
                 detail_texturing=detail_texturing_capability(),
                 multiview_texture_refinement=multiview_texture_capability(),
                 ultratex_texture_refinement=ultratex_texture_capability(),
                 texture_methods=dict(trellis=dict(available=True, reason=''),
                                      multiview=multiview_texture_capability(), ultratex=ultratex_texture_capability()),
                 edition='server' if WORKSPACE_CONFIG else 'desktop',
-                features=['library','metadata','trash','blender_export','uv_preview','resolution_choice','advanced_controls','generation_profiles','model_import','unirig','rig_landmarks','rig_profiles',RIG_REFINEMENT,'creature_rig','creature_motions','print_copy','asset_taxonomy','comparison','diagnostics','target_exports','batch_actions','generation_queue','collections','version_history','lods','game_preparation','motion_tools','animation_batch','animation_clip_removal','save_imported_animation','generated_animations','presentation','library_turntable','collection_transfer','rest_api_v1','mcp','refinish','repair_surface','hd_reconstruction','hd_master_finishing','pixal3d_multiview','pixal3d_face_projection','texture_projection','reference_retexture','multiview_texture_refinement','baked_game_copy','face_refinement','sculpt_workshop','reduce_mesh'], rig_profiles=['advanced'], texture_sizes=textures,supported_resolutions=resolutions)
+                features=['library','metadata','trash','blender_export','uv_preview','resolution_choice','advanced_controls','generation_profiles','model_import','unirig','rig_landmarks','rig_profiles',RIG_REFINEMENT,'creature_rig','creature_motions','print_copy','asset_taxonomy','comparison','diagnostics','target_exports','batch_actions','generation_queue','collections','version_history','lods','game_preparation','motion_tools','animation_batch','animation_clip_removal','save_imported_animation','generated_animations','presentation','library_turntable','collection_transfer','rest_api_v1','mcp','refinish','repair_surface','hd_reconstruction','hd_master_finishing','pixal3d_multiview','pixal3d_face_projection','texture_projection','reference_retexture','multiview_texture_refinement','baked_game_copy','face_refinement','sculpt_workshop','reduce_mesh'] +
+                (['character_workshop'] if not WORKSPACE_CONFIG or WORKSPACE_CONFIG.get('character_access') else []), rig_profiles=['advanced'], texture_sizes=textures,supported_resolutions=resolutions)
 
 @app.get('/api/components')
 def components():
@@ -514,15 +520,16 @@ def require_idle():
 
 @app.get('/api/jobs/{identifier}/requad/edges')
 def requad_edges(identifier: str):
-    if WORKSPACE_CONFIG:
+    if WORKSPACE_CONFIG and not WORKSPACE_CONFIG.get('character_access'):
         raise HTTPException(404)
     folder=job_path(identifier)
     path=folder/'requad-edges.bin'
     info=job_record(folder)
     edges=(info.get('result') or {}).get('quad_edges') if info else None
-    if (not info or info['state']!='done' or info['settings'].get('source_kind')!='requad'
-            or type(edges) is not int or edges < 1
-            or path.is_symlink() or not path.is_file()
+    kinds = ('character_copy',) if WORKSPACE_CONFIG else ('requad', 'character_copy')
+    if (not info or info['state']!='done' or info['settings'].get('source_kind') not in kinds
+            or type(edges) is not int or not 1 <= edges <= 2_000_000
+            or path.resolve()!=path or not path.is_file()
             or path.stat().st_size != edges*24):
         raise HTTPException(404)
     return FileResponse(path,media_type='application/octet-stream')
@@ -731,10 +738,22 @@ async def rig_model(identifier: str, request: Request):
         with TemporaryDirectory(prefix='.rig-', dir=OUTPUT) as temporary:
             staged = Path(temporary)
             await asyncio.to_thread(shutil.copy2, model, staged / 'source.glb')
-            if not WORKSPACE_CONFIG and source_settings.get('source_kind')=='requad':
+            native_kind = source_settings.get('source_kind')
+            if not creature and native_kind in {'character_master', 'character_copy'}:
+                # Only fitted Workshop hands have the known pre-curled rest pose.
+                result = record.get('result') or {}
+                fitted = result.get('restored_hands') or {}
+                patches = result.get('patch_contacts') or {}
+                sides = [side for side in ('left', 'right') if
+                         (side in fitted if native_kind == 'character_copy' else
+                          side.title() + ' hand' in patches)]
+                if sides:
+                    settings['workshop_hands'] = sides
+            if not WORKSPACE_CONFIG and (native_kind=='requad' or
+                    (native_kind=='character_copy' and (record.get('result') or {}).get('quad_edges'))):
                 native = rig_input_file(source, 'model.blend')
                 if not await asyncio.to_thread(trusted_native, native):
-                    raise HTTPException(409, 'Remesh this model locally before rigging its native ReQuad copy.')
+                    raise HTTPException(409, 'Remesh this model locally before rigging its native quad copy.')
                 await asyncio.to_thread(shutil.copy2, native, staged/'requad-source.blend')
                 settings['quads'] = source_settings.get('quads')
             if creature:
@@ -1734,7 +1753,7 @@ async def create_export(request: Request):
                 if path.is_file():
                     shutil.copy2(path,snapshot/name)
             if target == 'blender' and not WORKSPACE_CONFIG:
-                native = 'model.blend' if record['settings'].get('source_kind')=='requad' else 'requad-source.blend'
+                native = 'model.blend' if record['settings'].get('source_kind') in ('requad','character_copy') else 'requad-source.blend'
                 if trusted_native(folder/native):
                     shutil.copy2(folder/native,snapshot/'requad-source.blend')
             for name,key in [('settings.json','settings'),('metadata.json','metadata')]:write_json(snapshot/name,record[key])
@@ -2444,6 +2463,8 @@ from studio_rest import install as install_rest
 install_rest(app,globals())
 from sculpt_api import install as install_sculpt_workshop
 install_sculpt_workshop(globals())
+from character_api import install as install_character_workshop
+install_character_workshop(globals())
 
 app.mount('/web', StaticFiles(directory=ROOT/'web'), name='web')
 app.mount('/vendor', StaticFiles(directory=ROOT/'node_modules'/'three'), name='vendor')

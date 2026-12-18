@@ -68,6 +68,19 @@
 !/studio_api.py
 !/sculpt_api.py
 !/sculpt_geometry.py
+!/character_api.py
+!/character_project.py
+!/character_worker.py
+!/character_blender.py
+!/character_geometry.py
+!/character_hands.py
+!/character_materials.py
+!/character_retopology.py
+!/character_bake.py
+!/character_volume.py
+!/character_uv.py
+!/character_strands.py
+!/character_quality.py
 !/server_app.py
 !/server_runtime.py
 !/server_store.py
@@ -145,6 +158,8 @@
 !/tests/collection_preview_renderer.py
 !/tests/sculpt_geometry.py
 !/tests/sculpt_api.py
+!/tests/character_workshop.py
+!/tests/character_workshop.mjs
 !/tests/sculpt_geometry.mjs
 !/tests/collection_previews.mjs
 !/tests/workflow_visuals.mjs
@@ -227,6 +242,10 @@
 !/web/collection-previews.js
 !/web/sculpt-workshop.js
 !/web/sculpt-workshop.css
+!/web/character-workshop.js
+!/web/character-workshop.css
+!/web/character-viewer.js
+!/web/character-fit.js
 !/web/sculpt-geometry.js
 !/web/collection-preview-capture.js
 !/web/collection-preview-render.js
@@ -850,5 +869,6 @@
 !/requad_restore.py
 !/requad_shell.py
 !/docs/REQUAD.md
+!/docs/CHARACTER_WORKSHOP.md
 !/tests/requad.py
 !/tests/requad_blender.py

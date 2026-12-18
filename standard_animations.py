@@ -147,7 +147,8 @@ requests=settings.get('animation_clips',[])
 if 'regenerate_ids' in settings:requests=[r for r in requests if r['id'] in settings['regenerate_ids']]
 authored=[]
 if mapping and requests:
-    authored=author_natural_motions(scene,arm,mapping,requests,height,profile=profile)
+    authored=author_natural_motions(scene,arm,mapping,requests,height,profile=profile,
+                                   workshop_hands=settings.get('workshop_hands', ()))
 elif not mapping:
     warning+=' Humanoid joints could not be identified confidently.'
 if 'previous_animation_set' in settings:

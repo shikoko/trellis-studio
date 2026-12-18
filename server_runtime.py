@@ -39,6 +39,7 @@ COMFY_GENERATION_PROFILES = frozenset(HI3D_COMFY_PROFILES) | frozenset(DIRECT3D_
 LOG = logging.getLogger('trellis.server')
 
 SAFE_SCRIPTS = {'worker.py', 'pixal3d_worker.py', 'import_worker.py', 'rig_worker.py', 'print_worker.py', 'asset_work.py', 'animation_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT}
+SAFE_SCRIPTS.add('character_worker.py')
 REFERENCE_FILES = {'settings.json', 'metadata.json', 'status.json', 'generation.log', 'server-work.json',
                    *ORIGINAL_REFERENCE_FILES,'finishing-request.json',
                    *COMFY_INPUT_FILES, *VIEW_FILES.values(), *WORKFLOW_PREVIEW_FILES,
@@ -86,6 +87,14 @@ def children(folder):
 
 
 def reserve_bytes(settings, script, folder):
+    if script == 'character_worker.py':
+        source_bytes = sum(p.stat().st_size for p in (folder/'source.glb', folder/'head.glb') if p.is_file())
+        bake = read(folder/'character.json', {}).get('optimize') or {}
+        size = bake['resolution'] if bake.get('bake') else 0
+        pixels = size**2
+        if size and bake.get('regional_atlases', True):
+            pixels += min(size, 4096)**2 + min(max(1024, size//2), 2048)**2
+        return 128 * MIB + source_bytes * 3 + 24 * pixels
     if script == VIEWS_SCRIPT:
         # Source is already charged. Three bounded images and their working copies.
         return 96 * MIB + 3 * 768 * 768 * 12
@@ -490,6 +499,8 @@ class ServerRuntime:
             preserved = {'manifest.json', 'settings.json', 'status.json', 'generation.log', 'server-work.json'}
         elif folder.parent == workspace.outputs:
             preserved = set(REFERENCE_FILES)
+            if read(folder / 'settings.json', {}).get('source_kind') in ('character_master', 'character_copy'):
+                preserved.add('character.json')
             if read(folder / 'settings.json', {}).get('workflow_id') in DIRECT3D_PROFILES:
                 preserved.update(DIRECT3D_FILES)
             if read(folder / 'settings.json', {}).get('workflow_id') in HI3D_COMFY_PROFILES:
@@ -637,7 +648,7 @@ class ServerRuntime:
             trim = False
             if not export and folder.is_dir():
                 script, _, settings = workspace.job_spec(folder)
-                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT) or settings.get('source_kind') == 'animation_copy'
+                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', 'character_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT) or settings.get('source_kind') == 'animation_copy'
             if over or terminal not in TERMINAL:
                 if folder.is_dir():
                     error = 'Disk quota reached. Free space before retrying.' if over else 'Server stopped during the operation.'

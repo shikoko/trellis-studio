@@ -99,6 +99,42 @@ def narrow_pose(arm, mesh, mapping):
                 vertex.co = transform @ vertex.co
 
 
+def check_workshop_hands():
+    """Whole-arm rotations must not bend the fingers of an assembled hand."""
+    from types import SimpleNamespace
+
+    def digit(origin, tip):
+        joint = SimpleNamespace(head_local=tip, children=[], length=1.)
+        joint = SimpleNamespace(head_local=origin.lerp(tip, .5), children=[joint], length=1.)
+        return SimpleNamespace(head_local=origin, children=[joint], length=1.)
+
+    identity = SimpleNamespace(matrix_world=Matrix.Identity(4))
+    hand = SimpleNamespace(head_local=Vector())
+    turn = Quaternion((.6, .3, -.7), 1.65)
+    roots, rotated = [], []
+    for i, size in enumerate([.52, .94, 1., .9, .74]):
+        base = Vector(((i - 2) * .22, size, -.19 if i == 0 else 0))
+        end = base + Vector(((i - 2) * .07, size * .82, -.14))
+        roots.append(digit(base, end))
+        rotated.append(digit(turn @ base, turn @ end))
+    indices = [4, 0, 3, 1, 2]
+    fitted = [rotated[i] for i in indices]
+    match, frame = retarget_motions.palm_alignment(identity, identity, hand, hand, fitted, roots)
+    assert list(match) == indices and abs(frame.dot(turn)) > .99999
+    fitted[0].children = []
+    assert retarget_motions.palm_alignment(identity, identity, hand, hand, fitted, roots) is None
+    finger, parent = 'left_finger_1_0', 'left_hand'
+    rest = {finger: Quaternion((1, 0, 0), .3), parent: Quaternion((0, 1, 0), .4)}
+    moved = {role: dict(rotation=turn @ q) for role, q in rest.items()}
+    assert retarget_motions.finger_rotation(moved, rest, finger, parent, frame).angle < .001
+    moved[finger]['rotation'] = turn @ Quaternion((1, 0, 0), 1.4) @ rest[finger]
+    bend = retarget_motions.finger_rotation(moved, rest, finger, parent, frame)
+    assert .1 < bend.angle <= .158 and bend.axis.dot(turn @ Vector((1, 0, 0))) > .9999
+    moved[finger]['rotation'].negate()
+    assert abs(bend.dot(retarget_motions.finger_rotation(moved, rest, finger, parent, frame))) > .99999
+
+
+check_workshop_hands()
 with TemporaryDirectory(prefix='trellis-advanced-pipeline-') as temporary:
     folder = Path(temporary)
     for articulated, count, narrow in ((False, 24, False), (True, 54, False), (True, 54, True),

@@ -104,7 +104,7 @@ def source_mesh(path, clean_shells=True):
                      welded_vertices=welded, removed_inner_triangles=removed)
 
 
-def remesh(src, target, scratch):
+def remesh(src, target, scratch, *, paint_density=False):
     # The upstream engine normally uses Blender's persistent extension storage.
     # Its custom-engine mode can use the installed binaries without writing to
     # the user's Blender profile or installing an add-on in the running editor.
@@ -129,6 +129,8 @@ def remesh(src, target, scratch):
             raise RuntimeError('The ReQuad executables are unavailable for this platform.')
         settings = bpy.context.scene.requad
         settings.preset = 'ORGANIC'
+        if paint_density:
+            settings.use_paint_density = True
         settings.target_count = target
         settings.count_mode = 'QUADS'
         settings.guide_sharp = False

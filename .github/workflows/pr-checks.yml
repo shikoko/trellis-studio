@@ -101,6 +101,7 @@ jobs:
           PY
           python -m pip install --no-deps -r /tmp/trellis-sculpt-http.txt
           python -B tests/sculpt_api.py
+          python -B tests/character_workshop.py
           python -B tests/generation_support_api.py
           python -B tests/native_reference_mask.py
           python -B tests/hi3d_comfy_profiles.py
@@ -152,6 +153,7 @@ jobs:
           node --test tests/image_clay_ui.mjs tests/reference_integrity.mjs
           node --test tests/collection_previews.mjs
           node --test tests/sculpt_geometry.mjs tests/sculpt_raycast.mjs tests/sculpt_tangents.mjs tests/sculpt_upload.mjs
+          node --test tests/character_workshop.mjs
 
   windows-installation-guards:
     name: Windows installation and uninstall guards

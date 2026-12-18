@@ -617,6 +617,7 @@ def app_for(data, public_url, setup_token=None, on_setup=None):
         workspace = await runtime.workspace(user['id'])
         # Private experiment: only the Studio administrator can launch it.
         workspace.studio.WORKSPACE_CONFIG['low_poly_access'] = user['role'] == 'admin'
+        workspace.studio.WORKSPACE_CONFIG['character_access'] = user['role'] == 'admin'
         workspace.studio.WORKSPACE_CONFIG['compute_credit_cost'] = 0 if user['role'] == 'admin' else 1
         scoped = ScopedResponse(workspace.studio.app, request)
         export_status = re.fullmatch(r'(?:v1/)?exports/([a-f0-9]{32})', path)
