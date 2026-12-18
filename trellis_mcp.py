@@ -269,7 +269,7 @@ async def prepare_print_copy(model_id:Identifier,settings:PrintCopy)->dict[str,A
 
 @tool()
 async def rig_model(model_id:Identifier,settings:Rig)->dict[str,Any]:
-    """Run UniRig on a linked copy with orientation, height, vertical offset and optional frontal joint landmarks. Does not alter the source."""
+    """Rig a linked copy with UniRig. Send automatic=true alone to preserve placement, or provide orientation, height, offset and optional joint landmarks."""
     return await api('POST', '/models/' + model_id + '/rig', settings.model_dump(exclude_none=True, exclude_unset=True))
 
 

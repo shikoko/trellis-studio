@@ -131,6 +131,7 @@ $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py',
 
 $taskRequired+=@('hi3d_lowpoly.py','hi3d_lowpoly_recipe.sha256','comfy_workflows/hi3d-lowpoly-1024.json',
     'comfy_workflows/PIXELARTISTRY-HI3D-MIT-LICENSE.txt','native_workflows/hi3d_comfy_lowpoly_1024.json')
+$taskRequired+=@('automatic_rig.py','stylized_humanoid.py')
 $taskRequired+=@('rig_profiles_blender.py','creature_rig.py','creature_motion.py','creature_verification.py',
     'UniRig/apply-creature.py','web/creature-rig-editor.js','web/creature-rig-viewer.js',
     'creature_motion_edit.py','web/creature-motions.js')

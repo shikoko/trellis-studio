@@ -7,6 +7,7 @@ from contextlib import redirect_stderr
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import runpy
 import sys
@@ -114,7 +115,7 @@ def worker(folder, phase, *, fingerprint=True, revision=True, fail_final=False):
 
     def run(command, **kwargs):
         calls.append(command)
-        if command[0] == 'wsl.exe':
+        if command[0] in ('wsl.exe', 'setsid'):
             assert '--wait' in command and 'setsid' in command
             if fail_final:
                 import subprocess
@@ -130,6 +131,8 @@ def worker(folder, phase, *, fingerprint=True, revision=True, fail_final=False):
     with (patch.object(studio_import, 'find_blender', return_value=Path('fixture-blender.exe')),
           patch('subprocess.check_output', return_value='/private/fixture'),
           patch('subprocess.run', side_effect=run),
+          # Exercise the WSL/Linux dispatch without requiring a local inference runtime.
+          patch.object(sys, 'platform', 'win32' if os.name == 'nt' else 'linux'),
           patch.object(sys, 'argv', ['rig_worker.py', str(folder)]), redirect_stderr(io.StringIO())):
         try:
             runpy.run_path(str(ROOT / 'rig_worker.py'), run_name='__main__')
@@ -163,7 +166,9 @@ def check_unirig_orchestration(folder, phase):
     (job / 'rig-work').mkdir(parents=True)
     (job / 'source.glb').write_bytes(b'private source marker')
     (job / 'rig-work' / 'input.glb').write_bytes(b'stale humanoid preparation')
-    (job / 'settings.json').write_text(json.dumps(dict(rig_options={'mode': 'creature'}, creature_phase=phase)), encoding='utf-8')
+    settings = ({'rig_options': {'automatic': True}} if phase == 'automatic'
+                else dict(rig_options={'mode': 'creature'}, creature_phase=phase))
+    (job / 'settings.json').write_text(json.dumps(settings), encoding='utf-8')
     commands = []
     with (patch.dict(sys.modules, {'model_config': SimpleNamespace(prepare_skeleton_config=lambda *_: 'private-model.yaml')}),
           patch('subprocess.run', side_effect=lambda command, **_: commands.append(command)),
@@ -173,7 +178,14 @@ def check_unirig_orchestration(folder, phase):
             runpy.run_path(str(entry), run_name='__main__')
         except SystemExit as error:
             assert phase == 'draft' and error.code == 0
-    if phase == 'draft':
+    if phase == 'automatic':
+        assert len(commands) == 6
+        assert '--input=' + str(job / 'source.glb') in commands[0]
+        assert commands[1][1] == 'run.py' and commands[2][1] == str(runtime / 'skeleton-preview.py')
+        assert '--input=' + str(job / 'rig-work' / 'skeleton.fbx') in commands[3]
+        assert commands[4][1] == 'run.py'
+        assert commands[5][-2:] == [str(job / 'source.glb'), str(job / 'rig-work' / 'rigged.glb')]
+    elif phase == 'draft':
         assert len(commands) == 3
         assert '--input=' + str(job / 'source.glb') in commands[0]
         assert commands[1][1] == 'run.py'
@@ -197,6 +209,7 @@ def main():
         worker(folder/'wrong-source', 'final', fingerprint=False)
         worker(folder/'stale-edit', 'final', revision=False)
         worker(folder/'invalid-skeleton', 'final', fail_final=True)
+        check_unirig_orchestration(folder/'unirig-automatic', 'automatic')
         check_unirig_orchestration(folder/'unirig-draft', 'draft')
         check_unirig_orchestration(folder/'unirig-final', 'final')
     print('PASS: creature contracts, topology-independent skin verification and isolated draft/final worker publication.')

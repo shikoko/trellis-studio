@@ -31,7 +31,7 @@ with TemporaryDirectory(prefix='trellis-rig-api-') as temporary:
                             tolerance_m=.005, errors_m={'left_wrist': .061})
 
         def run(command, **_):
-            if command[0] == 'wsl.exe':
+            if command[0] in ('wsl.exe', 'setsid'):
                 app.write_json(job/'rig-work'/'landmarks-report.json',
                                dict(final_rig_verification=verification))
                 raise subprocess.CalledProcessError(15, command)
@@ -41,6 +41,7 @@ with TemporaryDirectory(prefix='trellis-rig-api-') as temporary:
             patch('studio_import.find_blender', return_value=Path('fixture-blender')),
             patch.object(subprocess, 'check_output', return_value='/fixture'),
             patch.object(subprocess, 'run', side_effect=run),
+            patch.object(sys, 'platform', 'win32' if os.name == 'nt' else 'linux'),
             patch.object(sys, 'argv', ['rig_worker.py', str(job)]),
             patch('traceback.print_exc') as log_failure,
         ):
@@ -48,15 +49,62 @@ with TemporaryDirectory(prefix='trellis-rig-api-') as temporary:
         log_failure.assert_called_once()
         return verification
 
+    def check_rig_availability(client, base):
+        for unirig, blender, missing in [
+            (False, True, ['UniRig']), (True, False, ['Blender']),
+            (False, False, ['UniRig', 'Blender']), (True, True, []),
+        ]:
+            with patch.object(app, 'components', return_value=dict(unirig=dict(ready=unirig), blender=blender)):
+                status = client.get(base+'/api/status', timeout=5).json()
+                assert 'automatic_rig' in status['features']
+                capability = status['automatic_rig']
+                assert capability['available'] is (not missing)
+                assert [name for name in ('UniRig', 'Blender') if name in capability['reason']] == missing
+                if missing:
+                    response = client.post(base+'/api/jobs/'+'a'*32+'/rig', json={'automatic': True}, timeout=5)
+                    assert response.status_code == 503 and response.json()['detail'] == capability['reason'], response.text
+
+    def check_animation_compatibility(client, base):
+        item = app.OUTPUT/('b'*32)
+        route = base+'/api/v1/models/'+item.name+'/animations'
+        clip = dict(clip=next(iter(app.ANIMATION_BY_ID)), duration=2.5)
+        for settings, result, expected in [
+            ({}, {}, 202),  # Older UniRig jobs did not save a mapping.
+            (dict(rig_options={}), dict(humanoid_mapping={}), 202),
+            (dict(rig_options=dict(automatic=True)), {}, 422),
+            (dict(rig_options=dict(automatic=True)), dict(humanoid_mapping={}), 422),
+            (dict(rig_options=dict(automatic=True)), dict(humanoid_mapping=dict(root='hips')), 202),
+            (dict(rig_options=dict(mode='creature')), {}, 422),
+            ({}, dict(creature_family=dict(status='detected', family='bird')), 422),
+        ]:
+            app.write_json(item/'settings.json', dict(name='Fixture', asset_type='rigged', source_kind='unirig', **settings))
+            app.write_json(item/'status.json', dict(state='done', result=dict(rigged=True, **result)))
+            with patch.object(app, 'launch_worker') as worker:
+                response = client.post(route, json=clip, timeout=5)
+                assert response.status_code == expected, (settings, result, response.text)
+                if expected == 202:
+                    worker.assert_called_once_with(item, 'animation_worker.py')
+                else:
+                    worker.assert_not_called()
+
     def main(base):
         with requests.Session() as client:
             for route,code in [('/api/jobs/'+'a'*32+'/rig',201),('/api/v1/models/'+'a'*32+'/rig',202)]:
+                r=client.post(base+route,json={'automatic':True},timeout=5);assert r.status_code==code,r.text
+                copy=app.OUTPUT/r.json()['id']
+                assert json.loads((copy/'settings.json').read_text())['rig_options']=={'automatic':True}
+                assert (copy/'source.glb').read_bytes()==(app.OUTPUT/('a'*32)/'model.glb').read_bytes()
+                for bad in [{'automatic':1}, {'automatic':True, 'height_m':1.7},
+                            {'automatic':True, 'mode':'creature'}, {'automatic':True, 'bend_helpers':True},
+                            {'automatic':True, **options}]:
+                    r=client.post(base+route,json=bad,timeout=5);assert r.status_code in (400,422),r.text
                 r=client.post(base+route,json=options,timeout=5);assert r.status_code==code,r.text
                 saved=json.loads((app.OUTPUT/r.json()['id']/'settings.json').read_text())
                 assert saved['rig_options']==options
                 bad={**options,'landmarks':{'chin':[0,.9]}}
                 r=client.post(base+route,json=bad,timeout=5);assert r.status_code in (400,422),r.text
             for route in ['/api/jobs/'+'b'*32+'/rig','/api/v1/models/'+'b'*32+'/rig']:
+                r=client.post(base+route,json={'automatic':True},timeout=5);assert r.status_code==409,r.text
                 r=client.post(base+route,json=options,timeout=5);assert r.status_code==409,r.text
                 r=client.post(base+route,json={},timeout=5);assert r.status_code in (201,202),r.text
                 saved=json.loads((app.OUTPUT/r.json()['id']/'settings.json').read_text())
@@ -89,9 +137,11 @@ with TemporaryDirectory(prefix='trellis-rig-api-') as temporary:
             app.write_json(job/'status.json', dict(state='running', operation='animation'))
             assert client.get(legacy+'/files/model.glb', timeout=5).status_code == 200
             assert client.get(typed+'/files/model.glb', timeout=5).status_code == 200
-            print('PASS: rig options, preserved verification error, preview access and final asset gating')
+            check_animation_compatibility(client, base)
+            check_rig_availability(client, base)
+            print('PASS: rig options, verification errors, asset gating, legacy animations and rig availability')
     try:
-        with patch.object(app,'require_idle'),patch.object(app,'components',return_value={'unirig':{'ready':True}}),patch.object(app,'find_blender',return_value=Path('fixture-blender')),patch.object(app,'launch_worker',side_effect=launch):
+        with patch.object(app,'require_idle'),patch.object(app,'components',return_value={'unirig':{'ready':True},'blender':True}),patch.object(app,'find_blender',return_value=Path('fixture-blender')),patch.object(app,'launch_worker',side_effect=launch):
             with socket.socket() as probe:probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
             server=uvicorn.Server(uvicorn.Config(app.app,host='127.0.0.1',port=port,log_level='error',lifespan='off'))
             thread=threading.Thread(target=server.run,daemon=True);thread.start()
@@ -100,7 +150,7 @@ with TemporaryDirectory(prefix='trellis-rig-api-') as temporary:
                     if server.started:break
                     time.sleep(.05)
                 assert server.started,'Isolated API server did not start'
-                assert 'rig_landmarks' in app.status()['features']
+                assert {'automatic_rig','rig_landmarks'} <= set(app.status()['features'])
                 assert app.status()['default_profile'] is None
                 main('http://127.0.0.1:'+str(port))
             finally:server.should_exit=True;thread.join(timeout=8)

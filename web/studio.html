@@ -14,7 +14,7 @@
 <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/addons/":"/vendor/examples/jsm/"}}</script>
 <script type="module" src="/web/release-notification.js?v=1"></script>
 <link rel="stylesheet" href="/web/rig-refinement.css?v=3">
-<link rel="stylesheet" href="/web/animation-studio.css?v=creature-fish-insect"><link rel="stylesheet" href="/web/details.css?v=studio-visual-refresh"><link rel="stylesheet" href="/web/studio-tools.css?v=hd-character-inputs-1"><link rel="stylesheet" href="/web/lighting.css?v=studio-timing"><link rel="stylesheet" href="/web/workbench.css?v=board-retexture"><link rel="stylesheet" href="/web/face-refine.css?v=face-refine"><link rel="stylesheet" href="/web/personal-animation.css?v=creature-presets"><link rel="stylesheet" href="/web/texture-projection.css?v=3.9.0">
+<link rel="stylesheet" href="/web/animation-studio.css?v=automatic-rig"><link rel="stylesheet" href="/web/details.css?v=studio-visual-refresh"><link rel="stylesheet" href="/web/studio-tools.css?v=hd-character-inputs-1"><link rel="stylesheet" href="/web/lighting.css?v=studio-timing"><link rel="stylesheet" href="/web/workbench.css?v=board-retexture"><link rel="stylesheet" href="/web/face-refine.css?v=face-refine"><link rel="stylesheet" href="/web/personal-animation.css?v=creature-presets"><link rel="stylesheet" href="/web/texture-projection.css?v=3.9.0">
 <link rel="stylesheet" href="/web/studio-panels.css?v=studio-full-graph-1">
 <link rel="stylesheet" href="/web/studio-shell.css?v=studio-guide-1">
 <link rel="stylesheet" href="/web/reference-retexture.css?v=local-retexture-polish">
@@ -233,7 +233,7 @@
   <button id="animationTrackHumanoid" type="button" aria-pressed="true">Humanoids</button>
   <button id="animationTrackCreature" type="button" aria-pressed="false">Creatures</button>
  </div>
- <div class="animation-target"><strong id="animationModel">Choose a model</strong><p id="animationRigState" role="status"></p><p id="creatureRigActionHint" hidden>Open Creatures to choose a preset.</p><p id="animateSourceHint" hidden>Open the original unrigged model to try another rig.</p><button id="createRig" class="secondary" type="button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#skeleton"/></svg>Add rig</button><button id="editRig" class="secondary" type="button" aria-controls="rigRefinement" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#skeleton"/></svg>Edit rig</button></div>
+ <div class="animation-target"><strong id="animationModel">Choose a model</strong><p id="animationRigState" role="status"></p><p id="creatureRigActionHint" hidden>Open Creatures to choose a preset.</p><p id="animateSourceHint" hidden>Open the original unrigged model to try another rig.</p><button id="autoRig" class="primary" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#skeleton"/></svg>Auto-rig with UniRig</button><button id="createRig" class="secondary" type="button"><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#skeleton"/></svg>Guided rig setup</button><button id="editRig" class="secondary" type="button" aria-controls="rigRefinement" hidden><svg class="ui-icon" aria-hidden="true"><use href="/web/icons.svg#skeleton"/></svg>Edit rig</button></div>
  <div class="animation-tabs" role="tablist" aria-label="Animation libraries"><button id="animationTabLibrary" type="button" role="tab" aria-selected="true" class="active">Standard</button><button id="animationTabCreature" type="button" role="tab" aria-selected="false" aria-controls="creatureMotionPanel" hidden>Presets</button><button id="animationTabPersonal" type="button" role="tab" aria-selected="false">My animations <b id="personalAnimationCount">0</b></button><button id="animationTabAdded" type="button" role="tab" aria-selected="false">Added <b id="animationAddedCount">0</b></button></div>
  <section id="rigRefinement" class="rig-refinement" aria-labelledby="rigRefinementTitle" hidden>
   <header class="rig-refinement-header">
@@ -488,7 +488,7 @@
   <header><h2 id="viewsZoomTitle">Generated view</h2><button id="closeViewsZoom" type="button" class="secondary">Close</button></header>
   <img id="viewsZoomImage" alt="Enlarged reference view">
 </dialog>
-<script type="module" src="/web/studio.js?v=multiview-reference-1"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
+<script type="module" src="/web/studio.js?v=automatic-rig-2"></script><script type="module" src="/web/validation-en.js?v=3.4.0"></script>
 <div id="refinishDialog" class="refinish-popover" popover="auto" role="dialog" aria-labelledby="refinishTitle">
 <form id="refinishForm">
   <header class="refinish-head">

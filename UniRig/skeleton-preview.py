@@ -13,7 +13,9 @@ vertices=mesh_points()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 source=job/'rig-work'/'input.glb'
 settings = json.loads((job/'settings.json').read_text(encoding='utf-8'))
-if (settings.get('rig_options') or {}).get('mode') == 'creature' or not source.is_file():source=job/'source.glb'
+options = settings.get('rig_options') or {}
+if options.get('mode') == 'creature' or options.get('automatic') or not source.is_file():
+    source = job / 'source.glb'
 bpy.ops.import_scene.gltf(filepath=str(source));target=mesh_points()
 # Use the same scale, translation and orientation recovery as UniRig's merge.
 vertices,bones=denormalize_vertices(target,vertices,bones)

@@ -50,6 +50,8 @@
 !/collection_preview_blender.py
 !/glb_data.py
 !/humanoid_mapping.py
+!/stylized_humanoid.py
+!/automatic_rig.py
 !/import_blender.py
 !/import_worker.py
 !/library_actions.py
@@ -153,6 +155,7 @@
 !/tests/server_lan.py
 !/tests/server_export_publication.py
 !/tests/rig_landmarks.py
+!/tests/automatic_rig_core.py
 !/tests/rig_landmarks_api.py
 !/tests/rig_landmarks_blender.py
 !/tests/texture_projection.py

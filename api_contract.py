@@ -298,6 +298,7 @@ class AnimationRemoval(Contract):
         return self
 
 class Rig(Contract):
+    automatic: Literal[True] | None = Field(default=None, description='Send true alone to rig an unskinned copy in its original orientation, position and scale.')
     mode: Literal['humanoid', 'creature'] | None = None
     profile: Literal['auto', 'advanced'] | None = None
     bend_helpers: bool | None = Field(default=None, description='Add elbow and knee deformation helpers to an Advanced humanoid rig.')
@@ -312,7 +313,7 @@ class Rig(Contract):
         from rig_landmarks import validate_rig_options
         if isinstance(value,dict):
             raw = {k: v for k, v in value.items()
-                   if k not in ('landmarks', 'mode', 'profile', 'articulated_fingers', 'bend_helpers') or v is not None}
+                   if k not in ('automatic', 'landmarks', 'mode', 'profile', 'articulated_fingers', 'bend_helpers') or v is not None}
             validate_rig_options(raw)
         return value
 
