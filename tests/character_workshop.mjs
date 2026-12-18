@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {followHead,neckGap,slidePlane,visibleSurface} from '../web/character-viewer.js';
-import {fitHead,fitWrist,mirrorHand,initialProject,optimization,shape,ring,currentTarget} from '../web/character-fit.js';
+import {adjustNeckLength,fitHead,fitWrist,mirrorHand,initialProject,optimization,shape,ring,currentTarget} from '../web/character-fit.js';
 
 function body({horizontal=false,spread=.25,neck=.836}={}){
  const points=[];
@@ -47,6 +47,28 @@ assert(head.neck.center[1]<head.donor.center[1]);
 assert(head.neck.center[1]>.81&&head.neck.center[1]<.863);
 assert(head.size>.11&&head.size<.225);
 assert(fitHead(body({neck:.812}),donor,'a','b').neck.center[1]<head.neck.center[1]);
+// Vary the source jaw independently of the neck length in the portrait.
+function portrait(lo,hi,n,jaw,scale){
+ return Array.from({length:n+1},(_,i)=>{
+  const y=lo+i*(hi-lo)/n,r=(y>=jaw?.055:.029)/scale;
+  return Array.from({length:64},(_,k)=>[r*Math.cos(k*Math.PI/32),y,r*Math.sin(k*Math.PI/32)]);
+ }).flat();
+}
+const longNeck=portrait(-.5,.5,200,-.23,.20);
+for(const jaw of [.848,.855,.863]){
+ const source=portrait(.70,1,160,jaw,1);
+ const fit=fitHead(source,longNeck,'a','b');
+ closeTo(fit.center[1]+fit.size*.5,1,.00001);
+ closeTo(fit.center[1]-.23*fit.size,jaw,.007);
+ assert(fit.neck.center[1]<fit.donor.center[1]&&fit.donor.center[1]<jaw);
+ const prior=structuredClone(fit);
+ adjustNeckLength(fit,-.005/1.7);
+ closeTo((prior.center[1]-fit.center[1])*1700,5,.002);
+ closeTo(neckGap(fit),neckGap(prior),1e-8);
+ adjustNeckLength(fit,.005/1.7);
+ assert.deepEqual(fit,prior);
+}
+assert(Number.isFinite(fitHead(points,[],'a','b').size));
 const project=initialProject({sha256:'c'.repeat(64)},1.81);
 Object.assign(project,{head,left,right});
 assert.equal(currentTarget(project,'leftPalm'),left);

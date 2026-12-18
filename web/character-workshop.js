@@ -1,6 +1,6 @@
 import {button,dialog,el,field,input,select,download} from './workbench-ui.js?v=3.4.0';
 import {canOrientModel} from './model-workbench.js?v=quad-1';
-import {clamp,currentTarget,fitHead,fitWrist,initialProject,mirrorHand,optimization,round} from './character-fit.js?v=cw-2';
+import {adjustNeckLength,clamp,currentTarget,fitHead,fitWrist,initialProject,mirrorHand,optimization,round} from './character-fit.js?v=cw-3';
 import {createCharacterViewer,followHead,slidePlane,neckGap} from './character-viewer.js?v=cw-2';
 
 const apiPath=id=>'/api/v1/models/'+encodeURIComponent(id)+'/character';
@@ -219,6 +219,10 @@ export function createCharacterWorkshop({api,getRecords,startJob,tools}){
     const item=el('div','cw-meta'),v=el('b','',value);v.title=value;item.append(el('span','',name),v);summary.append(item);
    }
    if(project.head&&!buildCopy){
+    const height=project.head.size*project.height_m*100;
+    const scale=el('div','cw-meta');
+    scale.append(el('span','','Head before cut'),el('b','',height.toFixed(1)+' cm'));
+    summary.append(scale);
     const gap=neckGap(project.head)*project.height_m*1000;
     const metric=el('div','cw-meta');
     metric.append(el('span','','Neck gap'),el('b','',gap.toFixed(1)+' mm'));
@@ -350,6 +354,7 @@ export function createCharacterWorkshop({api,getRecords,startJob,tools}){
    }
    adjust('Source height',project,'height_m',.1,20,.01,'m');
    pane.append(group('HD head'),menu('Replacement', [['','Keep original head'],...options(job.id)],project.head?.id||'',chooseHead));
+   pane.append(hint('Use the full body height. Studio rescales the separate head, including any neck below the chin.'));
    if(project.head)pane.append(short('Fit head & neck',()=>setActive('head',true)));
    pane.append(group('Anatomical hands'));
    const handPick=(key)=>toggle(key==='left'?'Replace left hand':'Replace right hand',!!project[key],v=>change(()=>{
@@ -414,6 +419,13 @@ export function createCharacterWorkshop({api,getRecords,startJob,tools}){
     pane.append(hint('Choose a separate head with a short section of neck.'),menu('HD head', [['','Select a model…'],...options(job.id)],'',chooseHead));return;
    }
    pane.append(row(...['head','neck','donor'].map(key=>short(handles[key],()=>setActive(key,true),key===active))));
+   const trim=mm=>change(()=>{
+    const previous=copy(head);
+    adjustNeckLength(head,mm/(project.height_m*1000));
+    followHead(project,previous);
+   });
+   pane.append(group('Neck length'),row(short('Shorter −5 mm',()=>trim(-5)),short('Longer +5 mm',()=>trim(5))),
+    hint('Moves the head and both cuts together. Check the chin and collar in side view.'));
    const key=['neck','donor'].includes(active)?active:'head';
    const obj=currentTarget(project,key);
    if(key==='head')adjust('Head height',head,'size',4,60,.1,'%',100,delta=>{

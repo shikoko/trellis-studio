@@ -72,6 +72,65 @@ function neckSection(upper,start,radius,x0,z0){
  return best;
 }
 
+// In the centre of a forward-facing portrait, the underside of the chin
+// makes a sustained step in depth above the throat. Require samples on both
+// sides of the step so a cropped base cannot stand in for the chin.
+function chinHeight(points,cx,cz,scale,top,neck,width){
+ const front=[];
+ for(const [x,y,z] of points){
+  if(z<=cz||Math.abs(x-cx)*scale>width*.18)continue;
+  const h=top+y*scale;
+  if(h>neck-.04&&h<neck+.068&&h<.94)front.push([h,z*scale]);
+ }
+ const depth=(a,b)=>{
+  const values=[];
+  for(const [y,z] of front)if(y>=a&&y<b)values.push(z);
+  return values.length>=6?quantile(values,.9):null;
+ };
+ let best;
+ for(let i=-12;i<=24;i++){
+  const y=neck+i*.002;
+  const below=depth(y-.009,y),above=depth(y,y+.007),face=depth(y+.007,y+.016);
+  if(below===null||above===null||face===null)continue;
+  const step=Math.min(above,face)-below;
+  if(step<width*.15||step>width*.5)continue;
+  const score=step-.25*Math.abs(y-neck);
+  if(!best||score>best.score){
+   const edge=front.filter(([h,z])=>h>=y&&h<y+.009&&z>below+.6*step).map(p=>p[0]);
+   if(edge.length>=4)best={score,y:quantile(edge,.04)};
+  }
+ }
+ return best?.y;
+}
+
+// A lower cut can run into a collar or the shoulders. Stop at the first
+// compatible cross-section, keeping the sloped front below the jaw.
+function matchThroat(body,donor,neck,base,pivot,size,limit,width){
+ const strip=(points,ring,center,scale)=>{
+  const slope=Math.tan(ring.rotation[0]*Math.PI/180);
+  const band=[];
+  for(const [x,y,z] of points){
+   const u=x*scale+center[0]-ring.center[0],v=z*scale+center[2]-ring.center[2];
+   if(Math.hypot(u,v)>width*.64)continue;
+   const h=y*scale+center[1]-ring.center[1]+v*slope;
+   if(h>=-.003&&h<=limit+.003)band.push([u,h,v]);
+  }
+  return delta=>section(band.filter(p=>Math.abs(p[1]-delta)<.0025));
+ };
+ const lower=strip(body,neck,[0,0,0],1),upper=strip(donor,base,pivot,size);
+ for(let delta=0;delta<=limit;delta+=.002){
+  const a=lower(delta),b=upper(delta);
+  if(!a||!b)return;
+  if(a.widths[0]>b.widths[0]*1.18&&delta+.002<=limit)continue;
+  if(delta){
+   neck.center[1]=round(neck.center[1]+delta);
+   base.center[1]=round(base.center[1]+delta);
+   pivot[2]+=clamp(a.center[2]-b.center[2],-width*.1,width*.1);
+  }
+  return;
+ }
+}
+
 export function fitHead(samples,headSamples,id,sha256){
  // Measure the crown and seek a narrow section between shoulders and jaw.
  // A broad collar should not pull the neck towards the back of a hood.
@@ -97,7 +156,8 @@ export function fitHead(samples,headSamples,id,sha256){
  const center=section(upper.filter(p=>Math.abs(p[1]-start)<.004&&Math.hypot(p[0]-cx,p[2]-cz)<radius*.46))?.center;
  const x0=center?cx*.45+.55*center[0]:cx;
  const z0=center?cz*.32+.68*center[2]:cz;
- const {x,y,z,pitch}=neckSection(upper,start,radius,x0*.45,z0-.001)||{x:x0,y:start,z:z0,pitch:0};
+ const {x,y:cutY,z,pitch}=neckSection(upper,start,radius,x0*.45,z0-.001)||{x:x0,y:start,z:z0,pitch:0};
+ let y=cutY;
  // Anchor the incoming neck independently of the haircut and camera crop.
  let base;
  for(let i=0;i<7;i++){
@@ -111,14 +171,42 @@ export function fitHead(samples,headSamples,id,sha256){
  const fraction=Math.min(-.37,baseFraction+clamp((y-start)/.17,0,.052));
  const donorPitch=Math.min(pitch,14);
  const gap=clamp(radius*.062,.005,.012);
- const donorY=y+gap;
+ let donorY=y+gap;
  const fromHeight=(1-donorY)/(.5-fraction);
  const ratio=donorFace?.widths[0]?radius/donorFace.widths[0]:fromHeight;
- const size=round(clamp(.74*fromHeight+.26*clamp(ratio,.86*fromHeight,1.14*fromHeight),.085,.34));
- const pivot=[x-axis[0]*size,donorY-fraction*size,z-axis[2]*size];
- return {id,sha256,size,rotation:[0,0,0],center:vec(pivot),
-  neck:ring([x,y,z],round(clamp(radius*1.08,.085,.235)),[pitch,0,0],round(clamp(1.38*(1-y),.2,.5))),
-  donor:ring([x,donorY,z],round(clamp(size*.73,.065,.285)),[donorPitch,0,0],round(clamp(size*1.2,.14,.48)))};
+ let size=round(clamp(.74*fromHeight+.26*clamp(ratio,.86*fromHeight,1.14*fromHeight),.085,.34));
+ let centerY=donorY-fraction*size;
+ // A long section of neck on the donor can put a small face on top of
+ // two necks. Match crown-to-chin height when both profiles support it.
+ const original=chinHeight(upper,cx,z,1,0,y,radius);
+ const incoming=chinHeight(headSamples,donorFace?.center[0]||0,axis[2],size,1-size*.5,donorY,radius);
+ if(original!=null&&incoming!=null&&incoming-original>.02){
+  const target=round(Math.min(size*(1-original)/(1-incoming),size*1.2,ratio*1.15,.34));
+  const lower=Math.min(y,original-.12*radius),upperCut=lower+clamp(radius*.05,.004,.009);
+  // Keep the cut inside the donor even when the neck was cropped short.
+  if(target>size&&upperCut>1-.94*target){
+   size=target;
+   centerY=1-size*.5;
+   y=lower;
+   donorY=upperCut;
+  }
+ }
+ const pivot=[x-axis[0]*size,centerY,z-axis[2]*size];
+ const neck=ring([x,y,z],round(clamp(radius*1.08,.085,.235)),[pitch,0,0],round(clamp(1.38*(1-y),.2,.5)));
+ const donor=ring([x,donorY,z],round(clamp(size*.73,.065,.285)),[donorPitch,0,0],round(clamp(size*1.2,.14,.48)));
+ if(y<cutY){
+  const limit=Math.min(cutY,original+radius*(.29*Math.tan(donorPitch*Math.PI/180)-.055))-y;
+  matchThroat(upper,headSamples,neck,donor,pivot,size,limit,radius);
+ }
+ return {id,sha256,size,rotation:[0,0,0],center:vec(pivot),neck,donor};
+}
+
+// Split the trim between both meshes. Translating the two planes together
+// preserves their separation, including when the cut is tilted.
+export function adjustNeckLength(head,delta){
+ const shift=round(delta*.5);
+ head.center[1]=round(head.center[1]+2*shift);
+ for(const cut of [head.neck,head.donor])cut.center[1]=round(cut.center[1]+shift);
 }
 
 export function fitWrist(samples,side){
