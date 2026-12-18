@@ -10,6 +10,15 @@ BEND_JOINTS = {
 
 
 def infer_positions(positions, parents, low, high, *, narrow_only=False):
+    """Keep the Blender narrow-pose retry separate from the stylized fallback."""
+    mapping = _infer_positions(positions, parents, low, high, narrow_only=narrow_only)
+    if mapping or narrow_only:
+        return mapping
+    from stylized_humanoid import infer_stylized
+    return infer_stylized(positions, parents, low, high)
+
+
+def _infer_positions(positions, parents, low, high, *, narrow_only):
     """Infer a conservative upright humanoid map from Y-up world joint heads.
 
     This CPU-only counterpart is used by animation transfer without importing

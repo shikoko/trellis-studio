@@ -29,7 +29,9 @@ creature = options.get('mode') == 'creature'
 phase = settings.get('creature_phase') if creature else None
 if creature and phase not in ('draft', 'final'):
     raise ValueError('Invalid creature rig phase.')
-source=job/'source.glb' if creature else work/'input.glb' if (work/'input.glb').exists() else job/'source.glb'
+source = job / 'source.glb'
+if not creature and not options.get('automatic') and (work / 'input.glb').is_file():
+    source = work / 'input.glb'
 landmarks=options.get('landmarks')
 if phase == 'final':
     stage('Applying your creature skeleton',42)

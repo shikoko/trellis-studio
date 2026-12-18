@@ -73,7 +73,7 @@ def run():
                     (folder / 'model.glb').write_bytes(glb(skinned=True))
                     write(folder / 'status.json', dict(state='done', rig_phase='final', result=dict(rigged=True)))
 
-        with (patch.object(workspace.studio, 'components', return_value={'unirig': {'ready': True}}),
+        with (patch.object(workspace.studio, 'components', return_value={'unirig': {'ready': True}, 'blender': True}),
               patch.object(workspace.studio, 'find_blender', return_value=Path('fixture')),
               patch.object(workspace, 'launch', side_effect=launch)):
             typed = '/api/v1/models/' + source.name

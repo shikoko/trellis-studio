@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {waitForMotionOperation} from '../web/motion-operation.js';
+import {isUnmappedAutoRig} from '../web/animation-studio.js';
+
+test('only unmatched automatic UniRig jobs block standard motions for a missing mapping',()=>{
+ const legacy={settings:{source_kind:'unirig'},result:{rigged:true}};
+ assert.equal(isUnmappedAutoRig(legacy),false);
+ const automatic={...legacy,settings:{...legacy.settings,rig_options:{automatic:true}}};
+ assert.equal(isUnmappedAutoRig(automatic),true);
+ assert.equal(isUnmappedAutoRig({...automatic,result:{rigged:true,humanoid_mapping:{}}}),true);
+ assert.equal(isUnmappedAutoRig({...automatic,result:{rigged:true,humanoid_mapping:{root:'hips'}}}),false);
+});
 
 test('Desktop keeps its model-status workflow without a private operation',async()=>{
  let calls=0;

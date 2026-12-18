@@ -106,6 +106,7 @@ try:
     if settings.get('rig_options'):
         settings['rig_options']=validate_rig_options(settings['rig_options'])
     rig_options = settings.get('rig_options') or {}
+    automatic = rig_options.get('automatic') is True
     if rig_options.get('mode') == 'creature':
         creature_phase = settings.get('creature_phase')
         if creature_phase not in ('draft', 'final'):
@@ -119,6 +120,8 @@ try:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
                 raise ValueError('The rig source changed. Create a new variant from the source model.')
     data=validate_glb(source);work.mkdir(exist_ok=True)
+    if automatic and data.get('skins'):
+        raise ValueError('Automatic rigging requires an unskinned source mesh.')
     if creature_phase and data.get('skins'):
         raise ValueError('Creature skeleton prediction requires an unrigged source mesh.')
     if creature_phase == 'final':
@@ -132,7 +135,7 @@ try:
     if not blender:
         raise RuntimeError('Blender is unavailable. Configure Blender before rigging a model.')
     rig_input=source
-    if settings.get('rig_options') and not creature_phase:
+    if rig_options and not (automatic or creature_phase):
         phase = 'Character orientation and height'
         status('running','Character orientation and height',4)
         subprocess.run([str(blender),'--background','--factory-startup','--disable-autoexec','--python-exit-code','1','--python',str(ROOT/'prepare_rig.py'),'--',str(JOB)],stdout=sys.stdout,stderr=subprocess.STDOUT,check=True,timeout=180,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -186,6 +189,11 @@ try:
     data=validate_glb(JOB/'model.glb')
     if not data.get('skins'): raise RuntimeError('The result does not contain a skinned skeleton.')
     result=json.loads((JOB/'result.json').read_text(encoding='utf-8'));result['rig_engine']=rig_engine
+    if automatic:
+        from automatic_rig import check_automatic
+        phase = 'Checking the exported rig'
+        status('running', phase, 96)
+        result.update(check_automatic(JOB, result))
     if creature_phase == 'final':
         from creature_rig import GLB_CREATURE_MOTIONS
         from creature_rig_detection import detect_creature_glb
@@ -212,6 +220,9 @@ try:
     (JOB/'result.json').write_text(json.dumps(result,indent=2,ensure_ascii=False),encoding='utf-8')
     if creature_phase == 'final':
         status('done', 'Creature rig ready', 100, result=result, rig_phase='final')
+    elif automatic:
+        message = 'Rig ready · check deformation' if result.get('rig_warning') else 'Rig ready'
+        status('done', message, 100, result=result)
     else:
         status('done','Rig and animations ready' if result.get('animation_set') else 'Rig ready' if result.get('humanoid_mapping') else 'Rig ready · character mapping needs adjustment',100,result=result)
 except Exception as error:

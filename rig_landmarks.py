@@ -51,6 +51,10 @@ def validate_landmarks(value):
 def validate_rig_options(value):
     if not isinstance(value, dict):
         raise ValueError('Invalid rig options.')
+    if 'automatic' in value:
+        if value['automatic'] is not True or len(value) != 1:
+            raise ValueError('Send automatic=true by itself or choose a guided rig setup.')
+        return {'automatic': True}
     mode = value.get('mode', 'humanoid')
     if mode not in ('humanoid', 'creature'):
         raise ValueError('Choose a humanoid or creature rig.')

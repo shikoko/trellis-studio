@@ -128,6 +128,11 @@ elif options.get('profile', 'auto') != 'auto':
     warning = ''
 else:
     mapping, warning = infer_with_warning(arm, low, high)
+    if not mapping:
+        from stylized_humanoid import infer_blender
+        mapping = infer_blender(arm, low, high)
+        if mapping:
+            warning = ''
 
 rest={p.name:(p.location.copy(),p.rotation_quaternion.copy(),p.scale.copy()) for p in arm.pose.bones}
 for p in arm.pose.bones:p.rotation_mode='QUATERNION'
