@@ -111,8 +111,11 @@ Administrators can adjust quotas and credits from **Administration**.
 The experimental [Character Workshop](CHARACTER_WORKSHOP.md) is available to
 administrators in their own library. Assemblies and retopology jobs run in
 the server queue with storage reservations. Adaptive and QuadriFlow use the
-host Blender installation. To use the optional ReQuad extension, download
-the master GLB and import it into a configured Studio Desktop library.
+host Blender installation. For **Prepare → ReQuad** and the Workshop's
+**ReQuad · Organic** engine, place the [official ReQuad ZIP](REQUAD.md#server-setup)
+in the Server data directory under `extensions/`. Open **Administration →
+Extensions** to verify and enable it. Only administrators can use it.
+The default is off. Server ignores Desktop's extension directory.
 
 ## Connect a script or MCP client
 

@@ -83,6 +83,7 @@
 !/character_quality.py
 !/server_app.py
 !/server_runtime.py
+!/server_requad.py
 !/server_store.py
 !/server_setup.py
 !/studio_assets.py

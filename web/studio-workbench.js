@@ -10,7 +10,7 @@ import {createHdMasterFinishing} from './hd-master-finishing.js?v=detail-refinem
 import {createFaceRefinement} from './face-refine.js?v=studio-timing';
 import {createReferenceRetexture} from './reference-retexture.js?v=local-retexture-polish';
 import {createSculptWorkshop} from './sculpt-workshop.js?v=sculpt-selective-1';
-import {createCharacterWorkshop} from './character-workshop.js?v=cw-2';
+import {createCharacterWorkshop} from './character-workshop.js?v=cw-3';
 import {button,el} from './workbench-ui.js?v=3.4.0';
 export async function createStudioWorkbench(context){
  const {getJob,tools}=context;

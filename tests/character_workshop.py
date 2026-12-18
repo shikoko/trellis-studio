@@ -308,7 +308,7 @@ async def test_routes():
                     assert saved.get('workshop_hands')==expected
 
 
-def server_integration(root):
+def server_integration(root, with_requad=False):
     """Run on real, isolated HTTP and Server queue instances. No GPU or personal workspace."""
     from server_lan import serve, call, account, login, totp, PASSWORD
     from server_store import Store
@@ -350,6 +350,20 @@ def server_integration(root):
         assert options['sha256'] == project.body_sha256 and not options['requad']
         r = Project(body_sha256=project.body_sha256, height_m=1.83, optimize=Optimize(method='requad'))
         call(base, 'POST', route, 409, admin, json=r.model_dump())
+        from server_requad import archive_name
+        control = '/server/api/admin/requad'
+        call(base, 'GET', control, 401)
+        call(base, 'GET', control, 403, other)
+        call(base, 'PATCH', control, 403, other, json={'enabled': True})
+        call(base, 'PATCH', control, 400, admin, json={'enabled': 1})
+        call(base, 'PATCH', control, 400, admin, json={'enabled': True, 'path': 'unexpected'})
+        unavailable = call(base, 'GET', control, client=admin).json()
+        assert not unavailable['enabled'] and not unavailable['available']
+        call(base, 'PATCH', control, 409, admin, json={'enabled': True})
+        archive = data/'extensions'/archive_name()
+        archive.parent.mkdir()
+        archive.write_bytes(b'wrong version')
+        call(base, 'PATCH', control, 409, admin, json={'enabled': True})
         def enqueue():
             return call(base, 'POST', route, 202, admin, json=project.model_dump()).json()
         first = enqueue()
@@ -377,6 +391,107 @@ def server_integration(root):
         assert digest(workspace.outputs/('a'*32)/'model.glb') == project.body_sha256
         assert digest(workspace.outputs/('b'*32)/'model.glb') == project.head.sha256
         print('Authenticated Server isolation, admission, cancellation and real Blender queue passed.')
+        if with_requad:
+            server_requad_roundtrip(base, state, admin, other, workspace, archive, second['id'])
+
+
+def server_requad_roundtrip(base, state, admin, other, workspace, archive, master):
+    import time
+    import zipfile
+    from server_lan import call
+    from server_requad import ServerReQuad, ARCHIVE_ENV
+    from requad_runtime import trusted_native
+
+    def wait(job, expected='done'):
+        deadline = time.monotonic() + 420
+        while time.monotonic() < deadline:
+            record = call(base, 'GET', '/api/jobs/'+job, client=admin).json()
+            if record['state'] in ('done', 'cancelled', 'error'):
+                break
+            time.sleep(.5)
+        assert record['state'] == expected, str(record)[:500]
+        return workspace.outputs/job
+
+    def submit(path, payload):
+        return call(base, 'POST', path, 202, admin, json=payload).json()['id']
+
+    control = '/server/api/admin/requad'
+    route = f'/api/jobs/{master}/requad'
+    character = f'/api/v1/models/{master}/character'
+    request = dict(target_quads=1600, clean_shells=True)
+    original = workspace.outputs/master/'model.glb'
+    sha = digest(original)
+    recipe = Project(body_sha256=sha, height_m=1.83,
+                     optimize=Optimize(method='requad', triangles=65000, resolution=1024)).model_dump()
+    shutil.copyfile(os.environ['TEST_REQUAD_ARCHIVE'], archive)
+    assert call(base, 'GET', control, client=admin).json()['available']
+    call(base, 'GET', route, 404, admin)
+    call(base, 'POST', route, 404, admin, json=request)
+    assert call(base, 'PATCH', control, client=admin, json={'enabled': True}).json()['enabled']
+    assert ServerReQuad(state.runtime.data).enabled
+    assert call(base, 'GET', '/api/status', client=admin).json()['requad']
+    assert not call(base, 'GET', '/api/status', client=other).json()['requad']
+    assert call(base, 'GET', route, client=admin).json()['supported']
+    assert call(base, 'GET', character, client=admin).json()['requad']
+    call(base, 'GET', route, 404, other)
+    call(base, 'POST', route, 404, other, json=request)
+    call(base, 'POST', character, 404, other, json=recipe)
+    call(base, 'POST', route, 400, admin, json=dict(request, extension_dir='unexpected'))
+    env = workspace.studio.worker_environment()
+    assert ARCHIVE_ENV not in env and 'TRELLIS_REQUAD_DIR' not in env
+    state.runtime.set_paused(True)
+    denied = [submit(route, request), submit(character, recipe)]
+    for key in denied:
+        row = next(item for item in state.runtime.store.jobs(workspace.user_id) if item['id']==key)
+        assert row['state']=='reserved' and not row['credit_cost'] and row['reserve_bytes']>128*1024**2
+    call(base, 'PATCH', control, client=admin, json={'enabled': False})
+    state.runtime.set_paused(False)
+    for key in denied:
+        failed = wait(key, 'error')
+        assert not (failed/'generation.log').exists()
+        assert not (failed/'source.glb').exists()
+    call(base, 'PATCH', control, client=admin, json={'enabled': True})
+    archive.write_bytes(b'changed after approval')
+    assert not call(base, 'GET', '/api/status', client=admin).json()['requad']
+    call(base, 'POST', route, 404, admin, json=request)
+    call(base, 'POST', character, 409, admin, json=recipe)
+    shutil.copyfile(os.environ['TEST_REQUAD_ARCHIVE'], archive)
+    first = submit(route, request)
+    second = submit(character, recipe)
+    counts = []
+    for job in (first, second):
+        folder = wait(job)
+        report = read(folder/'result.json')
+        assert report['topology_engine']=='ReQuad' and report['quads']>0
+        counts.append(report['quads'])
+        assert trusted_native(folder/'model.blend', workspace.state)
+        assert not trusted_native(folder/'model.blend', state.runtime.data/'other-state')
+        assert not (folder/'source.glb').exists() and not list(folder.glob('.rq-*'))
+        edges = f'/api/jobs/{job}/requad/edges'
+        assert len(call(base, 'GET', edges, client=admin).content)==24*report['quad_edges']
+        call(base, 'GET', edges, 404, other)
+        call(base, 'GET', f'/api/jobs/{job}/files/model.glb', 404, other)
+        print('ReQuad Server', read(folder/'settings.json')['source_kind'], report['quads'], 'quads', flush=True)
+    assert report['bake']['coverage']['bake_hit_percent']>90 and len(report['restored_hands'])==2
+    assert digest(original)==sha
+    call(base, 'PATCH', control, client=admin, json={'enabled': False})
+    assert not ServerReQuad(state.runtime.data).enabled
+    assert not call(base, 'GET', '/api/status', client=admin).json()['requad']
+    call(base, 'GET', edges, client=admin)
+    # Disabling the solver leaves prior, locally attested Blender scenes usable.
+    export = submit('/api/exports', dict(ids=[first, second], target='blender'))
+    for _ in range(240):
+        result = call(base, 'GET', '/api/exports/'+export, client=admin).json()
+        if result['state'] in ('done', 'cancelled', 'error'):
+            break
+        time.sleep(.5)
+    assert result['state'] == 'done', str(result)[:500]
+    with zipfile.ZipFile(workspace.exports/export/'package.zip') as package:
+        converted = [json.loads(package.read(key))['quads'] for key in package.namelist()
+                     if key.endswith('/conversion-report.json')]
+        assert sorted(converted) == sorted(counts), converted
+    assert not state.runtime.store.get_user(workspace.user_id)['storage_reserved_bytes']
+    print('Administrator-only ReQuad settings, queue and both real Blender workflows passed.')
 
 
 def integration(root, quad_methods=()):
@@ -448,6 +563,6 @@ if __name__=='__main__':
         methods = [m for m in ('quadriflow', 'requad') if '--'+m in sys.argv]
         if '--blender' in sys.argv or methods:
             integration(Path(temp), methods)
-        if '--server' in sys.argv:
-            server_integration(Path(temp))
+        if '--server' in sys.argv or '--server-requad' in sys.argv:
+            server_integration(Path(temp), '--server-requad' in sys.argv)
     print('Character Workshop geometry, source protection and admission checks passed.')

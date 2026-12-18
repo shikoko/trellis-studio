@@ -116,7 +116,7 @@ def install(ns):
             except ValidationError:
                 pass
         return dict(**info, sha256=ns['rig_digest'](path), blender=bool(find_blender()),
-                    requad=not ns.get('WORKSPACE_CONFIG') and requad_available(), recipe=recipe,
+                    requad=requad_available(ns.get('WORKSPACE_CONFIG')), recipe=recipe,
                     model_url=f'/api/v1/models/{identifier}/files/model.glb')
 
     async def decode(request):
@@ -151,10 +151,11 @@ def install(ns):
         if project.head and project.head.id == identifier:
             raise HTTPException(400, 'Choose a separate head model.')
         server = bool(ns.get('WORKSPACE_CONFIG'))
-        if project.optimize and project.optimize.method == 'requad' and (server or not requad_available()):
-            raise HTTPException(409, 'ReQuad requires the configured Desktop extension.')
+        if project.optimize and project.optimize.method == 'requad' and not requad_available(ns.get('WORKSPACE_CONFIG')):
+            raise HTTPException(409, 'Enable the verified ReQuad extension on this host first.')
         async with ns['LOCK']:
-            ns['require_idle']()
+            if not server:
+                ns['require_idle']()
             body, record = source(identifier)
             parts = [(body, 'source.glb', project.body_sha256)]
             if project.head:

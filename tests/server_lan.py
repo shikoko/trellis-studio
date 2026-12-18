@@ -113,7 +113,7 @@ def run():
             bob_id = next(user['id'] for user in users if user['email'] == 'bob@example.test')
             for identifier in (alice_id, bob_id):
                 call(base, 'PATCH', '/server/api/admin/users/' + identifier, client=admin,
-                     json=dict(status='active', disk_limit_bytes=128 * MIB, credit_delta=1, reason='Fixture'))
+                     json=dict(status='active', disk_limit_bytes=300 * MIB, credit_delta=1, reason='Fixture'))
             alice, _ = login(base, 'alice')
             bob, _ = login(base, 'bob')
             # This test simulates workers; its queue checks do not require model downloads.
@@ -121,8 +121,12 @@ def run():
                 call(base, 'GET', '/api/jobs', client=client)
                 studio = state.runtime.workspaces[user_id].studio
                 original_status = studio.status
+                studio.workflow_capability = lambda *args, **kwargs: {'available': True}
                 studio.generation_capabilities = lambda: ([512, 1024], [1024, 2048])
                 studio.status = lambda original=original_status: {**original(), 'ready': True}
+                assert not call(base, 'GET', '/api/status', client=client).json()['requad']
+                call(base, 'PATCH', '/server/api/admin/requad', 403, client, json={'enabled': True})
+            assert not call(base, 'GET', '/server/api/admin/requad', client=admin).json()['enabled']
             call(base, 'GET', '/server/api/admin/users', 403, alice)
             call(base, 'PATCH', '/server/api/admin/users/' + alice_id, 403, alice, json={'disk_limit_bytes': 2**32})
             call(base, 'PATCH', '/server/api/me', 400, alice, json={'credits': 100})
@@ -139,8 +143,13 @@ def run():
             call(base, 'POST', '/server/api/profile/avatar', client=alice, files={'file': ('avatar.png', png, 'image/png')})
             call(base, 'GET', '/server/api/avatar/' + alice_id, client=alice)
             call(base, 'GET', '/server/api/avatar/' + alice_id, 404, bob)
+            # Use a current profile so concurrent requests reach the queue and
+            # the real 256 MiB native reservation instead of failing validation.
+            profile = 'high_detail_native'
+            options = {'25': {'texture_method': 'trellis'}}
             request_data = dict(files={'image': ('ref.png', png, 'image/png')},
-                                data={'name': 'Alice’s mesh', 'texture_method': 'trellis'})
+                                data={'name': 'Alice’s mesh', 'profile_id': profile,
+                                      'workflow_options': json.dumps(options)})
             cookies = alice.cookies.get_dict()
             with ThreadPoolExecutor(2) as pool:
                 results = list(pool.map(lambda _: requests.post(base + '/api/generate', cookies=cookies,
@@ -205,7 +214,9 @@ def run():
             call(base, 'GET', '/server/api/admin/users', 401, headers=auth)
             upload = call(base, 'POST', '/api/v1/uploads', 201, headers=auth,
                           files={'file': ('reference.png', png, 'image/png')}).json()['id']
-            call(base, 'POST', '/api/v1/generations', 402, headers=auth, json={'upload_id': upload})
+            call(base, 'POST', '/api/v1/generations', 422, headers=auth, json={'upload_id': upload})
+            call(base, 'POST', '/api/v1/generations', 402, headers=auth,
+                 json={'upload_id': upload, 'profile_id': profile})
             assert [path.name for path in alice_path.iterdir()] == [identifier]
             call(base, 'DELETE', '/server/api/tokens/' + key['key']['id'], 404, bob)
 
@@ -226,12 +237,17 @@ def run():
                                        'back_upload_id': upload, 'right_upload_id': upload}).json()
             assert {view['role'] for view in multi_preview['views']} == {'front', 'left', 'back', 'right'}
             call(base, 'POST', '/api/v1/generations', 402, headers=auth,
-                 json={'upload_id': upload, 'overrides': {'remove_bg': False},
-                       'reference_edits': reference['reference_edits']})
+                 json={'upload_id': upload, 'profile_id': profile, 'overrides': {'workflow_options': options}})
 
             call(base, 'PATCH', '/server/api/admin/users/' + alice_id, client=admin,
                  json={'disk_limit_bytes': 256 * MIB})
             call(base, 'PATCH', '/server/api/admin/queue', client=admin, json={'paused': True})
+            # The next block simulates a saved legacy TRELLIS cache. Native
+            # workflow records use a different retry and options contract.
+            write(alice_path / identifier / 'settings.json',
+                  dict(name='Cached model', created=1, engine='trellis2', preset='balanced',
+                       asset_type='object', texture_size=2048, resolution=1024, texture_method='trellis',
+                       triangles=50000, height_m=1., seed=1))
             (alice_path / identifier / 'raw_state.pt').write_bytes(b'fixture cache')
             write(alice_path / identifier / 'result.json', {'raw_triangles': 324_500})
             model = '/api/v1/models/' + identifier
@@ -356,7 +372,7 @@ def run():
             assert not (over_path/'model.blend').exists() and not (over_path/'source.glb').exists()
             assert (source/'model.glb').read_bytes() == mesh and store.get_user(alice_id)['credits'] == 0
 
-            call(base, 'PATCH', '/server/api/admin/users/' + bob_id, client=admin, json={'disk_limit_bytes': 70 * MIB})
+            call(base, 'PATCH', '/server/api/admin/users/' + bob_id, client=admin, json={'disk_limit_bytes': 270 * MIB})
             bob_workspace = state.runtime.workspaces[bob_id]
             bob_process = FixtureProcess()
             def launch_bob(path, script, source_id=None):
@@ -369,7 +385,7 @@ def run():
                 eventually(lambda: store.jobs(bob_id)[0]['state'] == 'running')
                 # A worker can produce more bytes than its admission estimate.
                 with (bob_output / 'raw_state.pt').open('wb') as stream:
-                    stream.truncate(75 * MIB)
+                    stream.truncate(275 * MIB)
                 write(bob_output / 'status.json', {'state': 'done', 'stage': 'Fixture complete', 'progress': 100})
             finally:
                 bob_process.completed = True

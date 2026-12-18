@@ -26,6 +26,7 @@ from generation_timings import stopped_generation
 from pixal3d_runtime import VIEW_FILES
 from rig_refinement_api import KIND as RIG_REFINEMENT, RECIPE as RIG_REFINEMENT_RECIPE, SCRIPT as RIG_REFINEMENT_WORKER
 from server_store import StoreError
+from server_requad import ServerReQuad, requested as requests_requad
 from studio_workspace import ID, finishing_source, read, write, snapshot_bytes
 from image_clay_storage import DIRECTORY as CLAY_DIRECTORY, SCRIPT as CLAY_SCRIPT
 from image_views_storage import DIRECTORY as VIEWS_DIRECTORY, SCRIPT as VIEWS_SCRIPT
@@ -39,7 +40,7 @@ COMFY_GENERATION_PROFILES = frozenset(HI3D_COMFY_PROFILES) | frozenset(DIRECT3D_
 LOG = logging.getLogger('trellis.server')
 
 SAFE_SCRIPTS = {'worker.py', 'pixal3d_worker.py', 'import_worker.py', 'rig_worker.py', 'print_worker.py', 'asset_work.py', 'animation_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT}
-SAFE_SCRIPTS.add('character_worker.py')
+SAFE_SCRIPTS.update(('character_worker.py', 'requad_worker.py'))
 REFERENCE_FILES = {'settings.json', 'metadata.json', 'status.json', 'generation.log', 'server-work.json',
                    *ORIGINAL_REFERENCE_FILES,'finishing-request.json',
                    *COMFY_INPUT_FILES, *VIEW_FILES.values(), *WORKFLOW_PREVIEW_FILES,
@@ -87,6 +88,8 @@ def children(folder):
 
 
 def reserve_bytes(settings, script, folder):
+    if script == 'requad_worker.py':
+        return 128 * MIB + 4 * (folder/'source.glb').stat().st_size
     if script == 'character_worker.py':
         source_bytes = sum(p.stat().st_size for p in (folder/'source.glb', folder/'head.glb') if p.is_file())
         bake = read(folder/'character.json', {}).get('optimize') or {}
@@ -287,6 +290,7 @@ class ServerRuntime:
         self.load_lock = asyncio.Lock()
         self.scheduler = None
         self.paused_path = self.data / 'queue-control.json'
+        self.requad = ServerReQuad(self.data)
         self.paused = bool(read(self.paused_path, {}).get('paused'))
         self.current_user = None
         self.stopping = False
@@ -308,6 +312,8 @@ class ServerRuntime:
         async with self.load_lock:
             if identifier not in self.workspaces:
                 workspace = await asyncio.to_thread(PrivateStudio, self.user_path(identifier), identifier)
+                workspace.studio.WORKSPACE_CONFIG['requad_allowed'] = (
+                    lambda: self.requad.grant(self.store.get_user(identifier), probe=True) is not None)
                 await workspace.start()
                 admitted = {job['id'] for job in self.store.jobs(identifier) if job['state'] not in TERMINAL}
                 for entry in workspace.workspace.queue['items']:
@@ -457,6 +463,8 @@ class ServerRuntime:
                         continue
                     folder = workspace.job_folder(job_id)
                     script, _, settings = workspace.job_spec(folder)
+                    if requests_requad(script, folder) and not self.requad.grant(current):
+                        raise StoreError('ReQuad is unavailable for this account.', 403, 'requad_disabled')
                     generation = (script in ('worker.py', 'pixal3d_worker.py') and settings.get('source_kind') != 'refinish'
                                   and (settings.get('preset') in GENERATION_PRESETS
                                        or settings.get('workflow_id') in STANDALONE_PROFILES
@@ -648,7 +656,7 @@ class ServerRuntime:
             trim = False
             if not export and folder.is_dir():
                 script, _, settings = workspace.job_spec(folder)
-                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', 'character_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT) or settings.get('source_kind') == 'animation_copy'
+                trim = script in ('worker.py', 'pixal3d_worker.py', 'generated_animation_worker.py', 'model_finishing_worker.py', 'face_refine_worker.py', 'character_worker.py', 'requad_worker.py', RIG_REFINEMENT_WORKER, CLAY_SCRIPT, VIEWS_SCRIPT) or settings.get('source_kind') == 'animation_copy'
             if over or terminal not in TERMINAL:
                 if folder.is_dir():
                     error = 'Disk quota reached. Free space before retrying.' if over else 'Server stopped during the operation.'
@@ -695,6 +703,17 @@ class ServerRuntime:
                     continue
                 folder = workspace.job_folder(entry['id'])
                 script, source_id, settings = workspace.job_spec(folder)
+                # Eligibility at enqueue is not a permanent grant. Recheck even
+                # when the job has been restored after a server restart.
+                options = {}
+                if requests_requad(script, folder):
+                    archive = self.requad.grant(self.store.get_user(identifier))
+                    if archive is None:
+                        write(folder/'status.json', dict(state='error', stage='ReQuad unavailable', progress=0,
+                              error='Check administrator access and the ReQuad extension, then submit again.'))
+                        await self.reconcile(workspace, [row for row in reservations[identifier] if row['id'] == entry['id']])
+                        continue
+                    options['requad_archive'] = archive
                 if settings.get('source_kind') == 'refinish' and not source_id:
                     write(folder / 'status.json', dict(state='error', stage='Missing source cache', progress=0))
                     self.store.finish_job(identifier, entry['id'], 'error')
@@ -704,7 +723,7 @@ class ServerRuntime:
                 write(folder / 'status.json', status)
                 try:
                     self.store.mark_running(identifier, entry['id'])
-                    workspace.launch(folder, script, source_id=source_id)
+                    workspace.launch(folder, script, source_id=source_id, **options)
                 except (OSError, StoreError):
                     LOG.exception('Could not launch worker for %s', entry['id'])
                     write(folder / 'status.json', dict(state='error', stage='Worker launch failed', progress=0))

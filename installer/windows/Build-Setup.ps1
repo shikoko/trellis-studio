@@ -97,7 +97,7 @@ $taskRequired+=@('installer/install_topos.py','installer/requirements-topos.txt'
     'face_refine_api.py','face_refine_engine.py','face_refine_geometry.py','face_refine_transfer.py','face_refine_worker.py',
     'face_projection.py','web/face-refine.js','web/face-relief-preview.js','web/face-crop.js','web/face-refine.css','docs/FACE_REFINEMENT.md')
 $taskRequired+=@('studio_release.py','web/release-notification.css','web/release-notification.js')
-$taskRequired+=@('requad_runtime.py','requad_worker.py','requad_blender.py','requad_restore.py','requad_shell.py','docs/REQUAD.md')
+$taskRequired+=@('requad_runtime.py','requad_worker.py','requad_blender.py','requad_restore.py','requad_shell.py','server_requad.py','docs/REQUAD.md')
 $taskRequired+=@('character_api.py','character_project.py','character_worker.py','character_geometry.py',
     'character_hands.py','character_materials.py','character_blender.py','character_retopology.py','character_volume.py','character_bake.py','character_quality.py',
     'character_uv.py','character_strands.py',

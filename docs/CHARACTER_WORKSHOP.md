@@ -2,7 +2,7 @@
 
 **Prepare → Character Workshop** builds a new character from models already in the current Studio library. It can replace the head, either hand or both hands. The saved high-detail master and each lighter version are separate records.
 
-This is an experimental preparation tool for static characters. It runs locally on Desktop and in the administrator's own library on Server. Blender must be available on the host. The optional [ReQuad extension](REQUAD.md) runs only on Desktop. You can use QuadriFlow without installing that extension. The workshop uses CPU and system memory for fitting, remeshing and baking.
+This is an experimental preparation tool for static characters. It runs locally on Desktop and in the administrator's own library on Server. Blender must be available on the host. The optional [ReQuad extension](REQUAD.md) can be configured on Desktop or enabled by a Server administrator under **Administration → Extensions**. You can use QuadriFlow without installing that extension. The workshop uses CPU and system memory for fitting, remeshing and baking.
 
 ## Set up the parts
 
@@ -46,7 +46,7 @@ Select the saved master and return to **Character Workshop → Retopology**. Ret
 | --- | --- | --- |
 | Adaptive | Fast triangle reduction with weighted regions and the option to retain UVs | Existing geometric defects can survive. Detail priorities and protection can increase the final count. |
 | QuadriFlow | A new predominantly quad surface with a higher sampling rate near the head | Close objects can fuse. Volumetric preparation can soften fine strands or remove thin shells. |
-| ReQuad Organic | Optional Desktop quad solver with painted density | Configure the verified extension separately. The maximum target is 200,000 triangles. |
+| ReQuad Organic | Optional quad solver with painted density | Configure the verified extension separately. The maximum target is 200,000 triangles. |
 
 - Choose a triangle budget from 15k to 300k with the presets, or enter a custom target. Each engine produces an approximate count. A quad usually produces two triangles in glTF. A high quad percentage alone does not establish suitable deformation loops.
 - **Protect generated fingers** reuses the known finger cages when possible. Allow at least 61,000 target triangles for two Workshop hands on a quad solver. Smaller budgets soften the protection. Check spacing between fingers after any reduction.
@@ -57,7 +57,7 @@ Select the saved master and return to **Character Workshop → Retopology**. Ret
 - The report shows the number of faces and quads, boundary edges, solver corrections and transfer coverage. Coverage measures successful ray hits inside exported UVs. A hit can still sample a neighboring surface. Inspect eyelids, ears, hair, cuffs and fingertips closely. Contacts count intersections between triangles without a shared vertex in the reported region. Check the whole model before animation.
 - The copy report samples surface distances in both directions. The outline check compares the actual GLBs from eight independent orthographic angles, 22.5° apart. The overlap score divides shared pixels by the union. For a labeled head, front depth differences include hair and use only pixels visible in both versions. These checks cannot assess expression, skin tone or animation. The outline check may be skipped for overly dense projections. Blender peak memory is sampled during processing.
 
-Use **Compare with source** on a saved result to compare models. When the saved master is present, **Inspect region…** brings both cameras to the same face, neck, wrist or hand. Rotate either view to inspect a seam. **Frame both** returns to the full character. Enable **Wireframe** in Studio on a quad copy to inspect the native edges. GLB is triangulated for interchange. Keep the native Blender files and local receipts to retain editable quads through supported Desktop exports. Use the existing **Animate** tools on a checked copy for rigging and animation. Facial shape keys, expressions and lip sync are outside this workflow.
+Use **Compare with source** on a saved result to compare models. When the saved master is present, **Inspect region…** brings both cameras to the same face, neck, wrist or hand. Rotate either view to inspect a seam. **Frame both** returns to the full character. Enable **Wireframe** in Studio on a quad copy to inspect the native edges. GLB is triangulated for interchange. Keep the native Blender files and local receipts to retain editable quads through supported Blender exports. Use the existing **Animate** tools on a checked copy for rigging and animation. Facial shape keys, expressions and lip sync are outside this workflow.
 
 On a master with Workshop hands or a quad copy retaining their cages, Studio can identify the generated sides for the existing humanoid animation tools. When five complete digit chains are available, rotations follow the local palm frame. Extra curl is deliberately limited because these hands have a curved rest pose. Check the fingers in close-up for grips and inspect contact with clothing. A closed source fist can remain partly open. Motion transfer does not solve collisions.
 

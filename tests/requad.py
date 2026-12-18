@@ -135,7 +135,7 @@ async def main():
             assert (await request(app, 'GET', f"/api/jobs/{data['id']}/requad/edges"))[0] == 404
             engine_paths(extension)[0].unlink()
             assert not available()
-        print('ReQuad capability, Server exclusion, API validation, version copy and original isolation passed.')
+        print('ReQuad capability, Server default denial, API validation, version copy and original isolation passed.')
         if '--blender' in sys.argv:
             integration(root)
 

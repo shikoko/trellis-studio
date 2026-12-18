@@ -502,7 +502,7 @@ export function createCharacterWorkshop({api,getRecords,startJob,tools}){
     opts.method=m;if(m==='requad')opts.triangles=Math.min(opts.triangles,200000);
     if(m!=='adaptive')opts.bake=true;
    })));
-   if(!info.requad)pane.append(hint('ReQuad requires the optional Desktop extension. Other engines run in Blender.'));
+   if(!info.requad)pane.append(hint('ReQuad needs the optional extension. On Server, check Administration → Extensions.'));
    const choices=presets.filter(([n])=>opts.method!=='requad'||n<=200000);
    pane.append(menu('Profile',[...choices,[0,'Custom']],choices.some(([n])=>n===opts.triangles)?opts.triangles:0,v=>{
     if(+v)change(()=>{opts.triangles=+v;});else pane.querySelector('input[type="number"]')?.select();

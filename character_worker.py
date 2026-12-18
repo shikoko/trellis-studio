@@ -117,8 +117,6 @@ def run(job):
         progress('Checking source fingerprints', 3)
         project = Project.model_validate(read(job/'character.json'))
         project.check_build()
-        if project.optimize and project.optimize.method == 'requad' and settings.get('server_workspace'):
-            raise ValueError('ReQuad requires the configured Desktop extension.')
         if kind != ('character_copy' if project.optimize else 'character_master'):
             raise ValueError('Character recipe and job type do not match.')
         parts = [('source.glb', project.body_sha256)]
@@ -141,6 +139,9 @@ def run(job):
                 from character_geometry import assemble
                 report = assemble(stage, project, progress)
                 gc.collect()
+            elif project.optimize.method == 'requad' and settings.get('server_workspace'):
+                from server_requad import prepare_worker
+                prepare_worker(stage/'extension')
             report.update(run_blender(stage, progress))
             progress('Checking embedded textures and output files', 97)
             validate_glb(stage / 'model.glb')
@@ -155,7 +156,7 @@ def run(job):
                     print('Optional outline check unavailable:', exc, flush=True)
             if not (stage/'model.blend').stat().st_size or not report.get('triangles'):
                 raise ValueError('The editable mesh or GLB is incomplete.')
-            if report.get('quad_edges') and not settings.get('server_workspace'):
+            if report.get('quad_edges'):
                 from requad_runtime import record_native
                 record_native(stage/'model.blend')
             for name in ('model.blend', 'requad-edges.bin', 'model.glb'):

@@ -352,4 +352,4 @@ Use `get_character_workshop_options(model_id)` on a completed, static body and o
 
 Call `queue_character_workshop(model_id, recipe)` with the body ID and the `project` object saved from the [editor](CHARACTER_WORKSHOP.md). Use the returned job ID to follow progress with `get_model`. After inspecting the new master, call the options tool on it and submit a separate recipe with that master's fingerprint, height and `optimize` settings. See [the API contract](API.md#character-workshop) for the coordinate system and options.
 
-Only the current library is accessible. Server requires an administrator and excludes the optional ReQuad engine. No Blender executable path, local model path or add-on is supplied through these tools.
+Only the current library is accessible. Server requires an administrator. The optional [ReQuad engine](REQUAD.md#server-setup) must be enabled on the host. Check the source inspection's `requad` flag. No Blender executable path, local model path or add-on is supplied through these tools.

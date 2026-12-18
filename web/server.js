@@ -521,6 +521,44 @@ function accountPage(user) {
   window.addEventListener('hashchange', () => activate(location.hash.slice(1)));
 }
 
+function reQuadSettings() {
+  const check = byId('requad-check');
+  const toggle = byId('requad-toggle');
+  const badge = byId('requad-status');
+  const feedback = byId('requad-notice');
+  let enabled = false;
+
+  async function update(save = false) {
+    if (check.disabled) return;
+    check.disabled = toggle.disabled = true;
+    badge.dataset.state = 'pending';
+    badge.textContent = save ? 'Saving…' : 'Checking…';
+    notice(feedback);
+    try {
+      const state = save ? await patch('/admin/requad', {enabled: !enabled}) : await request('/admin/requad');
+      enabled = state.enabled === true;
+      const available = state.available === true;
+      byId('requad-version').textContent = state.version;
+      badge.dataset.state = available ? (enabled ? 'active' : '') : 'error';
+      badge.textContent = available ? (enabled ? 'Enabled' : 'Disabled') : (enabled ? 'Enabled · Unavailable' : 'Unavailable');
+      toggle.textContent = enabled ? 'Disable ReQuad' : 'Enable ReQuad';
+      toggle.className = enabled ? 'server-secondary' : 'server-primary';
+      toggle.disabled = !available && !enabled;
+      if (!available) notice(feedback, state.reason || 'Check the ReQuad installation and Blender on the host.', true);
+      else if (save) notice(feedback, 'Refresh any open Studio tabs to see the change.');
+    } catch (error) {
+      badge.dataset.state = 'error';
+      badge.textContent = 'Status unknown';
+      notice(feedback, error.message, true);
+    } finally {
+      check.disabled = false;
+    }
+  }
+  check.addEventListener('click', () => update());
+  toggle.addEventListener('click', () => update(true));
+  return update;
+}
+
 function adminPage(actor) {
   document.title = 'TRELLIS Studio · Administration';
   render('admin');
@@ -777,10 +815,14 @@ function adminPage(actor) {
     await Promise.all([loadQueue(), loadMetrics()]);
   }));
   const load = action => action().catch(error => notice(feedback, error.message, true));
-  tabs('admin-tabs', 'users', tab => {
+  const loadReQuad = reQuadSettings();
+  tabs('admin-tabs', location.hash.slice(1), tab => {
+    if (tab === 'extensions' && selectedTab === tab) return;
     selectedTab = tab;
+    history.replaceState(null, '', `${location.pathname}${tab === 'users' ? '' : `#${tab}`}`);
     if (tab === 'queue') load(loadQueue);
     if (tab === 'audit') load(loadAudit);
+    if (tab === 'extensions') loadReQuad();
   });
   load(async () => { await loadUsers(); await loadMetrics(); });
   setInterval(() => {

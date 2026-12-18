@@ -405,7 +405,7 @@ def status():
                 workshop_import=bool(sys.platform == 'darwin' and not WORKSPACE_CONFIG and os.environ.get('TRELLIS_WORKSHOP_IMPORT_DIR')),
                 resolution=DEFAULT_GENERATION['resolution'], default_profile=DEFAULT_PROFILE, local=True, studio_version=VERSION,source_revision=SOURCE_REVISION,ui_revision=UI_REVISION,multi_view=pixal3d['ready'],pixal3d=pixal3d,
                 generation_methods=generation_methods, create_master_finishing=create_master_finishing_capabilities(),
-                requad=not WORKSPACE_CONFIG and requad_available(),
+                requad=requad_available(WORKSPACE_CONFIG),
                 character_workshop=not WORKSPACE_CONFIG or bool(WORKSPACE_CONFIG.get('character_access')),
                 detail_texturing=detail_texturing_capability(),
                 multiview_texture_refinement=multiview_texture_capability(),
@@ -492,11 +492,25 @@ def installation_observations():
     return observations
 
 
-def launch_worker(folder, script, source_id=None):
+def worker_environment(requad_archive=None):
+    env = os.environ.copy()
+    env['PYTHONUTF8'] = '1'
+    if WORKSPACE_CONFIG:
+        from server_requad import ARCHIVE_ENV
+        # A Desktop installation on the same host grants no Server access.
+        env.pop('TRELLIS_REQUAD_DIR', None)
+        env.pop(ARCHIVE_ENV, None)
+        env['TRELLIS_STATE_DIR'] = str(WORKSPACE_CONFIG['state'])
+        if requad_archive is not None:
+            env[ARCHIVE_ENV] = str(requad_archive)
+    return env
+
+
+def launch_worker(folder, script, source_id=None, *, requad_archive=None):
     global PROCESS, ACTIVE, LOG_HANDLE, FINISH_SOURCE
     if LOG_HANDLE: LOG_HANDLE.close()
     LOG_HANDLE=(folder/'generation.log').open('a' if script in ('animation_worker.py','generated_animation_worker.py') else 'w',encoding='utf-8')
-    env=os.environ.copy();env['PYTHONUTF8']='1'
+    env=worker_environment(requad_archive)
     executable = sys.executable
     if script in ('image_clay_job.py', 'image_views_job.py'):
         from image_clay import worker_python
@@ -526,7 +540,7 @@ def requad_edges(identifier: str):
     path=folder/'requad-edges.bin'
     info=job_record(folder)
     edges=(info.get('result') or {}).get('quad_edges') if info else None
-    kinds = ('character_copy',) if WORKSPACE_CONFIG else ('requad', 'character_copy')
+    kinds = ('requad', 'character_copy')
     if (not info or info['state']!='done' or info['settings'].get('source_kind') not in kinds
             or type(edges) is not int or not 1 <= edges <= 2_000_000
             or path.resolve()!=path or not path.is_file()
@@ -537,21 +551,21 @@ def requad_edges(identifier: str):
 
 @app.get('/api/jobs/{identifier}/requad')
 def requad_info(identifier: str):
-    if WORKSPACE_CONFIG or not requad_available():
+    if not requad_available(WORKSPACE_CONFIG):
         raise HTTPException(404)
     from requad_worker import inspect_source
     source = job_path(identifier)
     try:
         if (job_record(source) or {}).get('state') != 'done':
             raise ValueError('Select a completed model.')
-        return inspect_source(rig_input_file(source, 'model.glb'))
+        return inspect_source(rig_input_file(source, 'model.glb'), check_extension=not WORKSPACE_CONFIG)
     except (OSError, ValueError, KeyError) as error:
         return dict(supported=False, reason=str(error) if isinstance(error,ValueError) else 'Cannot read this mesh.')
 
 
 @app.post('/api/jobs/{identifier}/requad',status_code=202)
 async def remesh_quads(identifier: str, request: Request):
-    if WORKSPACE_CONFIG or not requad_available():
+    if not requad_available(WORKSPACE_CONFIG):
         raise HTTPException(404)
     from requad_worker import MIN_QUADS, MAX_QUADS
     payload = await rig_json(request, 1024)
@@ -561,9 +575,10 @@ async def remesh_quads(identifier: str, request: Request):
             or not MIN_QUADS <= payload['target_quads'] <= MAX_QUADS):
         raise HTTPException(400, f'Choose between {MIN_QUADS:,} and {MAX_QUADS:,} quads.')
     async with LOCK:
-        require_idle()
+        if not WORKSPACE_CONFIG:
+            require_idle()
         source = job_path(identifier)
-        info = requad_info(identifier)
+        info = await asyncio.to_thread(requad_info, identifier)
         if not info['supported']:
             raise HTTPException(400, info['reason'])
         record = job_record(source)
@@ -580,6 +595,7 @@ async def remesh_quads(identifier: str, request: Request):
                        review_state='review',favorite=False,tags=['ReQuad']))
             write_json(staged/'settings.json',dict(name=name[:48]+'-requad',created=time.time(),
                        asset_type='imported',source_kind='requad',parent_id=identifier,
+                       server_workspace=bool(WORKSPACE_CONFIG),
                        preparation=payload,animation_clips=[],height_m=record['settings'].get('height_m',0),
                        texture_size=record['settings'].get('texture_size',0)))
             write_json(staged/'status.json',dict(state='queued',stage='Waiting for ReQuad',
@@ -749,13 +765,14 @@ async def rig_model(identifier: str, request: Request):
                           side.title() + ' hand' in patches)]
                 if sides:
                     settings['workshop_hands'] = sides
-            if not WORKSPACE_CONFIG and (native_kind=='requad' or
+            if (not WORKSPACE_CONFIG or WORKSPACE_CONFIG.get('character_access')) and (native_kind=='requad' or
                     (native_kind=='character_copy' and (record.get('result') or {}).get('quad_edges'))):
-                native = rig_input_file(source, 'model.blend')
-                if not await asyncio.to_thread(trusted_native, native):
+                native = source/'model.blend'
+                if await asyncio.to_thread(trusted_native, native, WORKSPACE_CONFIG.get('state')):
+                    await asyncio.to_thread(shutil.copy2, rig_input_file(source, 'model.blend'), staged/'requad-source.blend')
+                    settings['quads'] = source_settings.get('quads')
+                elif not WORKSPACE_CONFIG:
                     raise HTTPException(409, 'Remesh this model locally before rigging its native quad copy.')
-                await asyncio.to_thread(shutil.copy2, native, staged/'requad-source.blend')
-                settings['quads'] = source_settings.get('quads')
             if creature:
                 digest = await asyncio.to_thread(rig_digest, staged / 'source.glb')
                 settings.update(creature_phase='draft', rig_source_sha256=digest)
@@ -880,7 +897,8 @@ def stage_animation_copy(source, record, clips):
     with TemporaryDirectory(prefix='.animation-copy-', dir=OUTPUT) as temporary:
         staged = Path(temporary)
         shutil.copy2(source/'model.glb', staged/'source.glb')
-        if not WORKSPACE_CONFIG and trusted_native(source/'requad-source.blend'):
+        if (not WORKSPACE_CONFIG or WORKSPACE_CONFIG.get('character_access')) and trusted_native(
+                source/'requad-source.blend', WORKSPACE_CONFIG.get('state')):
             shutil.copy2(source/'requad-source.blend', staged/'requad-source.blend')
         for filename in (*REFERENCE_FILES, 'physics.json', 'lod-manifest.json', 'motion-report.json'):
             if (source/filename).is_file():
@@ -1752,9 +1770,9 @@ async def create_export(request: Request):
                 path=folder/name
                 if path.is_file():
                     shutil.copy2(path,snapshot/name)
-            if target == 'blender' and not WORKSPACE_CONFIG:
+            if target == 'blender' and (not WORKSPACE_CONFIG or WORKSPACE_CONFIG.get('character_access')):
                 native = 'model.blend' if record['settings'].get('source_kind') in ('requad','character_copy') else 'requad-source.blend'
-                if trusted_native(folder/native):
+                if trusted_native(folder/native, WORKSPACE_CONFIG.get('state')):
                     shutil.copy2(folder/native,snapshot/'requad-source.blend')
             for name,key in [('settings.json','settings'),('metadata.json','metadata')]:write_json(snapshot/name,record[key])
             if (folder/'Diagnostics/report.json').is_file():shutil.copy2(folder/'Diagnostics/report.json',snapshot/'diagnostics.json')
@@ -1773,7 +1791,7 @@ async def create_export(request: Request):
         write_json(task/'request.json',dict(ids=ids,target=target,created=time.time(),include_revisions=bool(data.get('include_revisions')),workspace=STUDIO.workspace.data,profiles=PROFILES.archive_profiles(),preflight=preflight,material_adjustments=material_adjustments))
         write_json(task/'status.json',dict(state='queued',progress=0,stage='Preparing export',target=target,count=len(ids)))
         if EXPORT_LOG:EXPORT_LOG.close()
-        EXPORT_LOG=(task/'export.log').open('w',encoding='utf-8');env=os.environ.copy();env['PYTHONUTF8']='1'
+        EXPORT_LOG=(task/'export.log').open('w',encoding='utf-8');env=worker_environment()
         EXPORT_PROCESS=subprocess.Popen([sys.executable,'-u',str(ROOT/'export_worker.py'),str(task)],cwd=ROOT,env=env,
             stdout=EXPORT_LOG,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         EXPORT_TASK=identifier;EXPORTING.update(ids)
