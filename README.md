@@ -17,13 +17,13 @@ See how TRELLIS Studio 3.22 generates new views and a clay reference from a sing
 
 Generate textured characters, props and architecture. Refine materials and geometry, rig humanoids and creatures, then export to Blender, Unity or Unreal Engine. TRELLIS Studio is an independent community application built around **Microsoft TRELLIS.2** and **UniRig**. The Studio code is [MIT licensed](LICENSE).
 
-## What’s new in 3.22.0
+## What’s new in 3.23.0
 
-- Generate a clay reference directly from the loaded colour image for profiles that need one, using the installed FLUX texture weights.
-- Generate missing left, back and right views, then inspect and select the candidates before applying them to a Multi-view profile.
-- Choose from twelve consistently named profiles. The three Pixal3D entries use their earlier native workflows again; the Pixal3D ComfyUI adaptations are deferred. Existing jobs keep their recipes and outputs.
+- Assemble a character from a full body and an independent head, adjust the hands and match skin tones in **Prepare → Character Workshop**.
+- Keep an editable master and make lighter copies with Adaptive, QuadriFlow or the optional ReQuad extension.
+- Try one-click UniRig setup, improved guided rigging and an Apple silicon Workshop preview from source.
 
-[3.22.0 release notes](docs/RELEASE_3.22.0.md) · [Clay reference workflow](docs/IMAGE_CLAY.md) · [Generate and review views](docs/IMAGE_VIEWS.md) · [Generation profile reference](docs/NATIVE_PROFILES.md)
+[3.23.0 release notes](docs/RELEASE_3.23.0.md) · [Character Workshop](docs/CHARACTER_WORKSHOP.md) · [ReQuad](docs/REQUAD.md) · [Apple silicon rigging](docs/UNIRIG_MAC.md)
 
 ## Studio interface
 
@@ -59,7 +59,7 @@ CUDA 13.0, Node.js 22+ with npm, and the Linux system tools below. Install
 ```bash
 sudo apt update
 sudo apt install git curl python3 build-essential iproute2 libopengl0 libsm6 libice6
-git clone --branch v3.22.0 https://github.com/yoslo59/TRELLIS-Studio.git
+git clone --branch v3.23.0 https://github.com/yoslo59/TRELLIS-Studio.git
 cd TRELLIS-Studio
 bash install-studio.sh --workshop-only --with-hi3d --no-launch
 bash start-studio.sh --no-browser

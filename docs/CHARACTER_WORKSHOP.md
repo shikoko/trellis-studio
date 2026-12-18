@@ -15,6 +15,8 @@ The automatic fit assumes a humanoid standing upright, facing +Z with +Y up in g
 
 ## Place and inspect the cuts
 
+The original height assigned to a separate head does not have to match the body. Studio normalizes it and shows **Head before cut** in centimetres, including the portion of neck that will be removed. **Auto fit** uses the original chin when it can identify a clear jawline on both meshes and an unusually high replacement chin. It checks for a widening collar before lowering the cut. For a saved project, click **Auto fit** to apply the new estimate. The two **Neck length** buttons move the head by 5 mm and both cut planes by half that distance. Check the profile and final height after each adjustment.
+
 - **Head & neck** separates the head transform, the blue body cut and the amber head cut. Scale the head around its base. Leave a small positive gap between the two cut contours to make room for the transition.
 - In **Wrist cut**, place the ring across a continuous part of the arm or cuff. In **Hand shape**, check the new palm and thumb from multiple angles. The hand can rotate and translate relative to its cut.
 - Use **Pick cut on model** to slide a plane through a selected point. Move and rotate handles in the viewport. Adjust the radius, oval depth and reach to cover the unwanted section. **F** frames the selection. **Orbit only** hides the manipulator.

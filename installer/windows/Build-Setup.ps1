@@ -32,6 +32,8 @@ $taskDocFiles=@('docs/CHARACTER_WORKSHOP.md','docs/REQUAD.md','docs/API.md','doc
     'docs/DIRECT3D_V3.md','docs/SPLIT_CHARACTER.md','docs/IMAGE_CLAY.md','docs/IMAGE_VIEWS.md',
     'docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png',
     'docs/screenshots/reference-clay-result-3.22.0.png',
+    'docs/screenshots/character-workshop-3.23.0.png','docs/screenshots/character-hands-3.23.0.png',
+    'docs/screenshots/character-retopology-3.23.0.png','docs/UNIRIG_MAC.md',
     'docs/screenshots/sculpt-workshop-3.19.0.png',
     'docs/screenshots/mara-hi3d-low-poly-pbr.png','docs/screenshots/mara-hi3d-low-poly-wireframe.png',
     ('docs/RELEASE_'+$taskPackage.version+'.md'))
@@ -126,6 +128,8 @@ $taskRequired+=@('image_views.py','image_views_api.py','image_views_storage.py',
     'web/image-views.js','web/image-views.css','docs/IMAGE_VIEWS.md')
 $taskRequired+=@('docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png')
 $taskRequired+=@('docs/screenshots/reference-clay-result-3.22.0.png')
+$taskRequired+=@('docs/screenshots/character-workshop-3.23.0.png','docs/screenshots/character-hands-3.23.0.png',
+    'docs/screenshots/character-retopology-3.23.0.png','docs/UNIRIG_MAC.md')
 $taskRequired+=@('installer/install_generation_profiles.py','installer/install_profile_high_detail.py',
     'installer/generation-profile-options.json')
 $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',

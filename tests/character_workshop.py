@@ -287,7 +287,7 @@ async def test_routes():
             assert safe.exists() and (target/'character.json').is_file()
             assert digest(test/'outputs'/('a'*32)/'model.glb') == project.body_sha256
             # Only a generated side can opt in to palm-relative animation.
-            with patch.object(app,'components',return_value={'unirig':{'ready':True}}), \
+            with patch.object(app,'components',return_value={'unirig':{'ready':True},'blender':True}), \
                     patch.object(app,'find_blender',return_value='Blender'):
                 for n,(kind,result,expected) in enumerate([
                     ('character_master', {'patch_contacts':{'Left hand':0}}, ['left']),
