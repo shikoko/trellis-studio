@@ -5,9 +5,10 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {icon} from './card-menu.js?v=3.4.0';
 import {addInspectionMaterials} from './material-preview.js?v=studio-timing';
+import {characterFrame} from './character-viewer.js?v=cw-2';
 
 const nameOf=j=>j?.metadata?.display_name||j?.settings.name||'Choose a model';
-export function createComparison({getRecords,labelAnimation,getMaterialAdjustment}){
+export function createComparison({api,getRecords,labelAnimation,getMaterialAdjustment}){
  const variant=(j,level)=>({...j,id:j.id+':LOD'+level.level,materialSourceId:j.id,metadata:{...j.metadata,display_name:nameOf(j)+' · LOD '+level.level},settings:{...j.settings,parent_id:j.id},result:{...j.result,triangles:level.triangles},preview_url:`/api/jobs/${j.id}/variants/${level.file}?v=${j.result?.revision||0}`});
  const records=()=>getRecords().flatMap(j=>[j,...(j.lods?.levels||[]).filter(l=>l.level>0).map(l=>variant(j,l))]);
  const dialog=document.createElement('dialog');dialog.id='compareDialog';dialog.className='studio-dialog compare-dialog';dialog.setAttribute('aria-labelledby','compareTitle');
@@ -15,9 +16,39 @@ export function createComparison({getRecords,labelAnimation,getMaterialAdjustmen
  document.body.append(dialog);const $=id=>dialog.querySelector('#'+id);let panes=[],syncing=false,playing=false,frame=0,last=0,phase=0,token=0;
  const back=document.createElement('button');back.type='button';back.className='secondary';back.textContent='Back to finishing board';back.hidden=true;
  dialog.querySelector('.compare-options').prepend(back);
+ const inspect=document.createElement('select');
+ inspect.id='compareCharacter';inspect.hidden=true;inspect.setAttribute('aria-label','Inspect character region');
+ $('compareFrame').after(inspect);
+ function updateRegions(){
+  const master=panes.find(p=>p.root&&p.recipe);
+  inspect.hidden=!master||!panes.every(p=>p.root);
+  inspect.onchange=null;
+  if(inspect.hidden)return;
+  const recipe=master.recipe;
+  inspect.replaceChildren(new Option('Inspect region…',''));
+  if(recipe.head)inspect.append(new Option('Face','head'),new Option('Neck','neck'));
+  for(const [side,label] of [['left','Left'],['right','Right']]){
+   if(recipe[side])inspect.append(new Option(label+' wrist',side),new Option(label+' hand',side+'Palm'));
+  }
+  inspect.onchange=()=>{
+   const key=inspect.value;
+   if(!key)return;
+   const wrist=key==='left'||key==='right';
+   const {focus,axis,span}=characterFrame(recipe,key,wrist?'digits':undefined);
+   // The GLB is in metres. Only the two display groups are rescaled for comparison.
+   const center=master.root.localToWorld(focus.multiplyScalar(recipe.height_m));
+   const height=master.root.scale.y*recipe.height_m;
+   const {camera,controls}=master;
+   const aspect=Math.max(.35,Math.min(1,...panes.map(p=>p.camera.aspect)));
+   const distance=height*span/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*aspect);
+   camera.position.copy(center).addScaledVector(axis,distance);
+   controls.target.copy(center);controls.update();cameraSync(master);
+   inspect.value='';
+  };
+ }
  let boardMode=false,boardFramed=false,standardMatch=true;
  function dispose(root){const mats=new Set(),tex=new Set();root?.traverse(x=>{x.geometry?.dispose();for(const m of Array.isArray(x.material)?x.material:[x.material])if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}});mats.forEach(m=>m.dispose());tex.forEach(t=>t.dispose());}
- function clear(p){p.materialToggle?.remove();p.materialToggle=null;p.mixer?.stopAllAction();p.mixer=null;p.action=null;p.clips=[];p.clip.replaceChildren();if(p.helper){p.scene.remove(p.helper);p.helper.geometry.dispose();p.helper.material.dispose();p.helper=null;}if(p.root){p.scene.remove(p.root);dispose(p.root);p.root=null;}p.group=null;p.rig?.fit(null);}
+ function clear(p){p.recipe=null;inspect.hidden=true;inspect.onchange=null;p.materialToggle?.remove();p.materialToggle=null;p.mixer?.stopAllAction();p.mixer=null;p.action=null;p.clips=[];p.clip.replaceChildren();if(p.helper){p.scene.remove(p.helper);p.helper.geometry.dispose();p.helper.material.dispose();p.helper=null;}if(p.root){p.scene.remove(p.root);dispose(p.root);p.root=null;}p.group=null;p.rig?.fit(null);}
  function cameraSync(from){if(syncing)return;syncing=true;for(const p of panes)if(p!==from){p.camera.position.copy(from.camera.position);p.camera.quaternion.copy(from.camera.quaternion);p.camera.up.copy(from.camera.up);p.camera.near=from.camera.near;p.camera.far=from.camera.far;p.camera.updateProjectionMatrix();p.controls.target.copy(from.controls.target);p.controls.update();}for(const p of panes)p.view.dataset.camera=JSON.stringify([...p.camera.position.toArray(),...p.camera.quaternion.toArray(),...p.controls.target.toArray()].map(x=>Number(x.toFixed(7))));syncing=false;}
  function frameBoth(){const box=new THREE.Box3();for(const p of panes)if(p.root)box.union(new THREE.Box3().setFromObject(p.root,true));if(box.isEmpty())return;const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),d=Math.max(size.x,size.y,size.z,.01)*1.9;
   for(const p of panes){p.camera.position.copy(center).add(new THREE.Vector3(.8,.45,1).multiplyScalar(d));p.camera.near=Math.max(.00001,d/1000);p.camera.far=Math.max(100,d*100);p.camera.updateProjectionMatrix();p.controls.target.copy(center);p.controls.minDistance=d*.03;p.controls.maxDistance=d*20;p.controls.update();}}
@@ -26,6 +57,12 @@ export function createComparison({getRecords,labelAnimation,getMaterialAdjustmen
  function updatePlayback(){const active=panes.some(p=>p.action);$('comparePlay').disabled=!active;$('compareTime').disabled=!active;if(!active){playing=false;$('comparePlay').setAttribute('aria-pressed','false');$('comparePlay').replaceChildren(icon('play'),document.createTextNode('Play clips'));}}
  function updatePose(){for(const p of panes)if(p.action){p.action.time=phase*Math.max(p.action.getClip().duration-.00001,0);p.mixer.update(0);}}
  async function load(p,id){const version=++p.version;clear(p);$('compareDelta').textContent='';p.job=records().find(j=>j.id===id);p.select.value=id||'';p.note.textContent=id?'Loading model…':'Choose a model to compare';p.metrics.textContent='';if(!p.job){updateDelta();return;}
+  if(api&&!boardMode&&p.job.settings.source_kind==='character_master'&&/^[a-f0-9]{32}$/.test(id)){
+   api('/api/v1/models/'+id+'/character').then(info=>{
+    if(version!==p.version||!dialog.open)return;
+    p.recipe=info.recipe;updateRegions();
+   }).catch(()=>{}); // A missing recipe must not prevent a normal comparison.
+  }
   try{const gltf=await new GLTFLoader().loadAsync(p.job.preview_url||`/api/jobs/${id}/files/model.glb?v=${p.job.result?.revision||0}`);if(version!==p.version||!dialog.open){dispose(gltf.scene);return;}
    p.root=gltf.scene;p.scene.add(p.root);p.clips=gltf.animations;p.mixer=new THREE.AnimationMixer(p.root);p.root.traverse(x=>{if(x.isMesh)x.material&&(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>m.wireframe=$('compareWire').checked);});
    p.materialToggle=addInspectionMaterials(p.view,p.root,getMaterialAdjustment?.(p.job.materialSourceId||id));
@@ -37,7 +74,7 @@ export function createComparison({getRecords,labelAnimation,getMaterialAdjustmen
    if(p.clips.length)metrics.push(`${p.clips.length} clip${p.clips.length===1?'':'s'}`);
    if(p.job.settings.source_kind==='refinish'&&r.neural_inferences===0)metrics.push(`${p.job.generation_options?.mesh_mode||'cached'} · ${r.seconds}s · ${r.peak_vram_gib} GiB · 0 inference`);
    p.metrics.textContent=metrics.join(' · ');
-   p.note.textContent='';normalise(!boardMode||!boardFramed);updatePose();updateDelta();updatePlayback();
+   p.note.textContent='';normalise(!boardMode||!boardFramed);updatePose();updateDelta();updatePlayback();updateRegions();
   }catch(error){if(version===p.version)p.note.textContent='Unable to load this model: '+error.message;}}
  function makePane(letter){const el=document.createElement('section');el.className='compare-pane';const head=document.createElement('div');head.className='compare-pane-head';const badge=document.createElement('b');badge.textContent=letter;const select=document.createElement('select');select.setAttribute('aria-label',letter==='A'?'Reference model':'Compared model');head.append(badge,select);const metrics=document.createElement('p');metrics.className='compare-metrics';const view=document.createElement('div');view.className='compare-canvas';const note=document.createElement('p');note.className='compare-loading';view.append(note);const clip=document.createElement('select');clip.className='compare-clip';clip.setAttribute('aria-label',`Animation ${letter}`);el.append(head,metrics,view,clip);dialog.querySelector('.compare-panes').append(el);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;view.prepend(renderer.domElement);const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(40,1,.001,1000);camera.position.set(2,1.5,2);const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;

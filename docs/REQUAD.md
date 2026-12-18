@@ -1,8 +1,10 @@
 # Editable quad topology with ReQuad
 
-**Prepare → ReQuad** creates a separate copy of a static model in Studio Desktop. The Blender scene stores the editable mesh. The GLB contains the matching triangulated surface for preview, rigging and interchange. Use **Wireframe** on the prepared copy to see native edges without the GLB triangle diagonals.
+For an assembled humanoid with a separate portrait and generated fingers, open [Character Workshop](CHARACTER_WORKSHOP.md) on the saved master and choose **Retopology → ReQuad · Organic**. That workflow adds regional density, optional preservation of Workshop finger loops and a PBR transfer with separate atlases.
 
-## Optional setup
+**Prepare → ReQuad** creates a separate copy of a static model in Studio Desktop or an administrator's Server library. The Blender scene stores the editable mesh. The GLB contains the matching triangulated surface for preview, rigging and interchange. Use **Wireframe** on the prepared copy to see native edges without the GLB triangle diagonals.
+
+## Desktop setup
 
 Install Blender separately and make sure Studio detects it. Set `TRELLIS_BLENDER` to the full executable path if needed. Studio runs Blender in the background with factory settings. You can leave your interactive Blender preferences unchanged.
 
@@ -17,7 +19,17 @@ Install Blender separately and make sure Studio detects it. Set `TRELLIS_BLENDER
 | `requad-0.11.3-linux_x64.zip` | `fa5f63eb1e109869308ebb2c27b21b0e3f245a8146fdc28aeec5a9256b70c5cb` |
 | `requad-0.11.3-macos_arm64.zip` | `e5002ff8ad69649a792386c91aab43d2ecf36224b9955896cd645f30d55dc4c7` |
 
-The archive list describes ReQuad platforms. Studio's own [source installation requirements](../INSTALLATION.md) still apply. Desktop checks the extension ID, version, platform, expected files, executables and Blender availability. It does not download the extension or verify hashes at launch. Studio Server never runs ReQuad. Unset the directory variable and restart Desktop to disable new ReQuad jobs.
+The archive list describes ReQuad platforms. Studio's own [source installation requirements](../INSTALLATION.md) still apply. Desktop checks the extension ID, version, platform, expected files, executables and Blender availability. It does not download the extension or verify hashes at launch. Unset the directory variable and restart Desktop to disable new ReQuad jobs.
+
+## Server setup
+
+1. Install Blender on the Server host. Download the matching [ReQuad 0.11.3 release](https://github.com/mlstr0m/requad/releases/tag/v0.11.3) listed above. Review its included license and third-party notices. The extension runs Python and native code with the service account's permissions.
+2. In the configured Server data directory (the directory containing `server.sqlite3`), create `extensions`. Put the original ZIP there under its exact release name. For instance, a default Windows host uses `server-data/extensions/requad-0.11.3-windows_x64.zip`. Only trusted host operators should have write access. Leave the ZIP in place.
+3. Sign in as an administrator with two-factor authentication. Open **Administration → Extensions** (`/server/admin#extensions`). Click **Check again** after replacing the archive. Click **Enable ReQuad** and refresh any open Studio tabs. The setting persists across restarts in `requad-control.json` in the Server data directory. New servers start with ReQuad disabled.
+
+Both entry points require an administrator in their own workspace. The Server ignores `TRELLIS_REQUAD_DIR`. The control accepts only a boolean. The host checks the archive against the published SHA-256 for its platform. Each authorized worker verifies the exact bytes it extracts into temporary storage. Blender uses the private copy for that job.
+
+Jobs use the normal Server queue and reserve disk space. Server checks access again before starting a queued job. **Disable ReQuad** blocks new work. Queued ReQuad tasks that reach the front while disabled end with an error and release their reservations. A calculation already running can finish. Saved copies, wireframes and their locally verified native Blender scenes remain usable.
 
 ## Workflow and limitations
 
@@ -29,6 +41,8 @@ Rig the prepared copy using **Animate**. Blender exports and standard animation 
 
 ## Local API and tests
 
-Desktop reports `requad: true` in `GET /api/status` when configured. Inspect a source with `GET /api/jobs/{id}/requad` and send `{"target_quads":5000,"clean_shells":true}` to the same route with POST. A successful response returns HTTP 202 and the new job ID. Poll `GET /api/jobs/{id}` on the new job. Its `/requad/edges` route serves pairs of XYZ points in glTF coordinates as little-endian 32-bit floats, 24 bytes per edge.
+Desktop and authorized Server sessions report `requad: true` in `GET /api/status` when configured. Inspect a source with `GET /api/jobs/{id}/requad` and send `{"target_quads":5000,"clean_shells":true}` to the same route with POST. A successful response returns HTTP 202 and the new job ID. Poll `GET /api/jobs/{id}` on the new job. Its `/requad/edges` route serves pairs of XYZ points in glTF coordinates as little-endian 32-bit floats, 24 bytes per edge.
+
+To check the Server integration, set `TEST_REQUAD_ARCHIVE` to the local path of the original ZIP and run `python -B tests/character_workshop.py --server-requad`. The test uses two temporary accounts and exercises both Blender workflows, queue revocation, package verification and native exports.
 
 Run `python -B tests/requad.py` in the Workshop environment for API and configuration checks. Add `--blender` with the verified extension configured to exercise a generated textured fixture, shell cleanup, native edges, weight transfer and Blender export. No model downloads are required.

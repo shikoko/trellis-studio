@@ -1,0 +1,135 @@
+/* Character Workshop – keep viewport controls readable against both dark and light models. */
+#compareDialog #compareCharacter {
+  width: auto;
+  min-width: 134px;
+  padding: 8px 26px 8px 10px;
+  font-size: 12px;
+}
+#compareDialog #compareCharacter[hidden] {display: none;}
+#characterWorkshop .cw-estimate::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: 7px;
+  border: 1px solid #ffffff59;
+  border-radius: 50%;
+  vertical-align: middle;
+  background-color: var(--tone);
+}
+#characterWorkshop {
+  --cw-edge: #354441;
+  --cw-ink: #e3ebe5;
+  --cw-sub: #a4b7ae;
+  --cw-surface: #1b2425;
+  --cw-green: #c4f17d;
+  padding: 0;
+  width: min(1650px, calc(100vw - 32px));
+  height: min(1000px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 12px);
+  border: 1px solid #485b53;
+  border-radius: 16px;
+  color: var(--cw-ink);
+  overflow: hidden;
+  background: #141c1e;
+  box-shadow: 0 32px 124px #000b;
+}
+#characterWorkshop::backdrop {background:#080e11c9;backdrop-filter:blur(5px)}
+#characterWorkshop[open] {display:flex;flex-direction:column}
+#characterWorkshop.cw-expanded {width:calc(100vw - 12px);height:calc(100dvh - 12px)}
+#characterWorkshop [hidden],#characterWorkshop .wb-notice {display:none!important}
+#characterWorkshop .studio-dialog-head {display:flex;align-items:center;padding:15px 20px;gap:8px;flex:none;border-bottom:1px solid var(--cw-edge);background:linear-gradient(115deg,#20302c,#172022)}
+#characterWorkshop .studio-dialog-head>div {display:flex;align-items:baseline;gap:16px;flex:1}
+#characterWorkshop h2 {font-size:19px;letter-spacing:-.03em;line-height:1.35;margin:0;color:var(--cw-ink)}
+#characterWorkshop .eyebrow {color:var(--cw-green);font:600 10px/1.3 'Segoe UI',sans-serif;letter-spacing:.14em}
+#characterWorkshop .wb-body {display:grid;grid-template-columns:210px minmax(0,1fr) 302px;flex:1;min-height:0;gap:0;overflow:hidden;padding:0}
+#characterWorkshop :is(.cw-library,.cw-settings) {display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--cw-surface)}
+#characterWorkshop .cw-library {padding:19px 13px 15px;overflow:auto;border-right:1px solid var(--cw-edge)}
+#characterWorkshop .cw-label {font-size:10px;font-weight:650;line-height:1.5;color:var(--cw-sub);letter-spacing:.105em;text-transform:uppercase;margin:8px 0 0}
+#characterWorkshop .cw-label:first-child {margin:0}
+#characterWorkshop .cw-context {display:flex;align-items:center;gap:9px;padding:10px 0 18px;font-size:13px;font-weight:600;line-height:1.35}
+#characterWorkshop .cw-context span:last-child {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#characterWorkshop .cw-dot {width:7px;height:7px;background:var(--cw-green);border-radius:50%;box-shadow:0 0 8px #c4f17d66;flex:none}
+#characterWorkshop .cw-nav {display:grid;gap:5px}
+#characterWorkshop .cw-step {display:flex;align-items:center;justify-content:start;padding:13px 10px;gap:10px;border:1px solid transparent;border-radius:8px;color:#c5d2ce;background:transparent;font-size:12px}
+#characterWorkshop .cw-step-no {color:#8eaaa0;font:10px Consolas,monospace}
+#characterWorkshop .cw-step svg {width:17px;height:17px}
+#characterWorkshop .cw-step[aria-pressed=true] {border-color:#506645;background:linear-gradient(120deg,#354634,#25342c);color:var(--cw-green)}
+#characterWorkshop .cw-summary {margin-top:auto;border-top:1px solid var(--cw-edge);padding:17px 3px 0}
+#characterWorkshop .cw-meta {display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--cw-sub);gap:10px;margin:12px 0}
+#characterWorkshop .cw-meta b {font-weight:500;max-width:70%;color:var(--cw-ink);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#characterWorkshop .cw-stage {min-width:0;min-height:0;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#3b4b4c 0,#223033 49%,#141c20 95%)}
+#characterWorkshop .cw-canvas {position:absolute;inset:0}
+#characterWorkshop canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px}
+#characterWorkshop .cw-toolbar,.cw-cameras,.cw-hud {display:flex;position:absolute;align-items:center;gap:7px;justify-content:center;flex-wrap:wrap}
+#characterWorkshop .cw-toolbar {top:14px;left:8px;right:8px;pointer-events:none}
+#characterWorkshop .cw-toolbar .cw-row,#characterWorkshop .cw-cameras {border-radius:9px;border:1px solid #52626099;background:#111b1ef0;padding:4px;box-shadow:0 3px 12px #080f132e;gap:3px;pointer-events:auto}
+#characterWorkshop .cw-cameras {bottom:15px;left:50%;transform:translateX(-50%);flex-wrap:nowrap}
+#characterWorkshop .cw-hud {pointer-events:none;bottom:67px;left:8px;right:8px;gap:12px;font-size:10px;color:#c1d4ce;text-shadow:0 1px 5px #000}
+#characterWorkshop .cw-hud span {background:#142121bf;border-radius:4px;padding:3px 6px}
+#characterWorkshop .cw-hud span:first-child {color:var(--cw-green)}
+#characterWorkshop .cw-row {display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+#characterWorkshop :is(.cw-icon,.cw-chip) {display:inline-flex;justify-content:center;align-items:center;border:1px solid #3c504b;background:#253331;color:#cfdbd6;border-radius:6px;min-height:30px;font-size:11px;font-weight:550;padding:6px 9px;white-space:nowrap}
+#characterWorkshop .cw-icon {width:31px;height:31px;padding:6px}
+#characterWorkshop .cw-icon svg {width:16px;height:16px}
+#characterWorkshop :is(.cw-toolbar,.cw-cameras) :is(.cw-icon,.cw-chip) {border:1px solid transparent;background:transparent}
+#characterWorkshop .cw-row button[aria-pressed=true] {background:#c4f17d;color:#172818;border-color:#d6ff9e}
+#characterWorkshop :is(.cw-step,.cw-icon,.cw-chip):not(:disabled):hover {color:#e5ffbd;background:#365144;border-color:#709064}
+#characterWorkshop .cw-settings {border-left:1px solid var(--cw-edge)}
+#characterWorkshop .cw-pane-title {display:flex;align-items:center;justify-content:space-between;padding:15px 17px;border-bottom:1px solid #35443f}
+#characterWorkshop .cw-pane-title strong {font-size:15px;font-weight:600;letter-spacing:-.02em}
+#characterWorkshop .cw-scroll {overflow-y:auto;min-height:0;display:flex;flex-direction:column;gap:13px;padding:17px;scrollbar-color:#475d55 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+#characterWorkshop .cw-scroll>* {flex-shrink:0;margin:0}
+#characterWorkshop .cw-scroll .cw-row button {flex:1}
+#characterWorkshop .cw-scroll .field {display:grid;gap:7px;font-size:11px;color:var(--cw-sub);min-width:0}
+#characterWorkshop .field>span {margin:0;color:var(--cw-sub);font-weight:550}
+#characterWorkshop :is(select,input[type=number],input[type=color]) {width:100%;min-width:0;margin:0;border:1px solid #394d48;border-radius:6px;color:var(--cw-ink);background:#121c1e;padding:8px;font-size:12px}
+#characterWorkshop select {height:35px;text-overflow:ellipsis}
+#characterWorkshop input[type=color] {padding:2px;height:32px}
+#characterWorkshop .cw-adjust {display:grid;align-items:center;gap:6px;grid-template-columns:68px minmax(32px,1fr) 67px 17px;font-size:11px;color:#c6d4ce;line-height:1.2}
+#characterWorkshop .cw-adjust small {font-size:10px;color:var(--cw-sub)}
+#characterWorkshop .cw-adjust input[type=number] {height:28px;padding:3px 4px;font:11px/1 Consolas,monospace;text-align:right;appearance:textfield}
+#characterWorkshop input[type=number]::-webkit-inner-spin-button {appearance:none;margin:0}
+#characterWorkshop input[type=range] {appearance:auto;min-width:0;width:100%;height:18px;margin:0;padding:0;accent-color:var(--cw-green);cursor:pointer}
+#characterWorkshop .cw-toggle {display:flex;align-items:center;gap:8px;color:#d0dfda;font-size:12px;cursor:pointer}
+#characterWorkshop input[type=checkbox] {width:15px;height:15px;accent-color:var(--cw-green);margin:0}
+#characterWorkshop .cw-hint {margin:0;font-size:11px;color:var(--cw-sub);line-height:1.55}
+#characterWorkshop .cw-alert,#characterWorkshop .cw-loading {position:absolute;z-index:2;left:50%;transform:translateX(-50%);text-align:center;max-width:92%;border-radius:8px;border:1px solid #465a52;background:#152523ee;color:#d8e9dc;padding:11px 15px;line-height:1.5}
+#characterWorkshop .cw-loading {top:45%;box-shadow:0 13px 60px #0004}
+#characterWorkshop .cw-alert {bottom:108px;width:max-content;background:#382622f5;color:#ffccb8;border-color:#945f50}
+#characterWorkshop .studio-dialog-actions {display:flex;align-items:center;gap:13px;padding:13px 17px;border-top:1px solid var(--cw-edge);background:#192122;flex:none}
+#characterWorkshop .cw-status {flex:1;min-width:0;color:var(--cw-sub);font-size:11px;text-align:right}
+#characterWorkshop #characterBuild {min-height:36px;padding:9px 17px}
+@media(max-width:1100px){
+ #characterWorkshop .wb-body {grid-template-columns:156px minmax(0,1fr) 276px}
+ #characterWorkshop .cw-step {gap:6px;padding:12px 6px}
+ #characterWorkshop .cw-step-no {display:none}
+ #characterWorkshop .cw-scroll {padding:13px}
+}
+@media(max-width:880px){
+ #characterWorkshop {width:calc(100vw - 10px);height:calc(100dvh - 10px);border-radius:9px}
+ #characterWorkshop .wb-body {grid-template-columns:minmax(0,1fr) 265px;grid-template-rows:auto minmax(0,1fr)}
+ #characterWorkshop .cw-library {grid-column:1/-1;padding:5px 7px;border-bottom:1px solid var(--cw-edge)}
+ #characterWorkshop .cw-library>:not(nav),#characterWorkshop .cw-status {display:none}
+ #characterWorkshop .cw-nav {display:flex;overflow:auto}
+ #characterWorkshop .cw-step {padding:8px;flex:1;justify-content:center;white-space:nowrap}
+ #characterWorkshop .studio-dialog-actions {justify-content:space-between}
+ #characterWorkshop .studio-dialog-head {padding:8px 12px}
+ #characterWorkshop .cw-hud {display:none}
+}
+@media(max-width:610px){
+ #characterWorkshop .wb-body {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(185px,1.35fr) minmax(120px,1fr)}
+ #characterWorkshop .studio-dialog-head .eyebrow,#characterWorkshop .cw-nav svg {display:none}
+ #characterWorkshop .cw-step {font-size:10px;padding:7px 4px}
+ #characterWorkshop .cw-nav {gap:3px}
+ #characterWorkshop .cw-pane-title {padding:4px 12px}
+ #characterWorkshop .cw-pane-title strong {font-size:12px}
+ #characterWorkshop .cw-toolbar {top:4px;gap:3px;left:3px;right:3px}
+ #characterWorkshop .cw-cameras {bottom:3px}
+ #characterWorkshop .cw-toolbar .cw-row,#characterWorkshop .cw-cameras {padding:2px}
+ #characterWorkshop .cw-toolbar :is(.cw-icon,.cw-chip),#characterWorkshop .cw-cameras :is(.cw-icon,.cw-chip) {padding:4px 6px;font-size:10px;min-height:23px}
+ #characterWorkshop .studio-dialog-actions {padding:7px;gap:6px}
+ #characterWorkshop .cw-actions .secondary {font-size:0;gap:0;padding:7px}
+ #characterWorkshop #characterBuild {padding:6px 10px;font-size:11px}
+}

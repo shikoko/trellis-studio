@@ -559,6 +559,24 @@ def app_for(data, public_url, setup_token=None, on_setup=None):
                     used_bytes=sum(u['disk_used_bytes'] for u in users), free_bytes=shutil.disk_usage(data).free,
                     active_jobs=sum(item['state'] == 'running' for item in queue['items']), paused=queue['paused'])
 
+    @app.get('/server/api/admin/requad')
+    def requad_status(request: Request):
+        actor(request, admin=True)
+        return runtime.requad.status()
+
+    @app.patch('/server/api/admin/requad')
+    async def configure_requad(request: Request):
+        actor(request, admin=True)
+        fields = await json_body(request)
+        if set(fields) != {'enabled'} or type(fields['enabled']) is not bool:
+            raise HTTPException(400, 'Choose whether to enable ReQuad.')
+        try:
+            return runtime.requad.set_enabled(fields['enabled'])
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (RuntimeError, OSError) as exc:
+            raise HTTPException(503, 'Cannot configure the ReQuad extension on this host.') from exc
+
     @app.get('/server/api/admin/queue')
     def admin_queue(request: Request):
         actor(request, admin=True)
@@ -617,6 +635,7 @@ def app_for(data, public_url, setup_token=None, on_setup=None):
         workspace = await runtime.workspace(user['id'])
         # Private experiment: only the Studio administrator can launch it.
         workspace.studio.WORKSPACE_CONFIG['low_poly_access'] = user['role'] == 'admin'
+        workspace.studio.WORKSPACE_CONFIG['character_access'] = user['role'] == 'admin'
         workspace.studio.WORKSPACE_CONFIG['compute_credit_cost'] = 0 if user['role'] == 'admin' else 1
         scoped = ScopedResponse(workspace.studio.app, request)
         export_status = re.fullmatch(r'(?:v1/)?exports/([a-f0-9]{32})', path)

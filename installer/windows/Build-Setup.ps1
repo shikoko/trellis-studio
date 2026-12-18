@@ -25,13 +25,15 @@ if ($taskPackage.version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeri
 # Use the public source allowlist, then include only runtime/documentation trees.
 $taskRoots=@('web','installer','runtime','licenses','animations','unity','UniRig','integrations','native_workflows','native_ultratex','comfy_workflows')
 $taskRootFiles=@('LICENSE','README.md','INSTALLATION.md','SECURITY.md','THIRD_PARTY_NOTICES.md','package.json','package-lock.json','hi3d_lowpoly_recipe.sha256')
-$taskDocFiles=@('docs/REQUAD.md','docs/API.md','docs/MCP.md','docs/DEPENDENCIES.json','docs/WINDOWS_SETUP.md','docs/SERVER.md',
+$taskDocFiles=@('docs/CHARACTER_WORKSHOP.md','docs/REQUAD.md','docs/API.md','docs/MCP.md','docs/DEPENDENCIES.json','docs/WINDOWS_SETUP.md','docs/SERVER.md',
     'docs/MOTION_GENERATION.md','docs/WTIVO.md','docs/HI3D.md','docs/ULTRATEX.md','docs/NATIVE_PROFILES.md',
     'docs/FACE_REFINEMENT.md','docs/SCULPT_WORKSHOP.md','docs/SCULPT_REPAIR_PLAN.md','docs/GENERATION_REFERENCE_DIAGNOSTICS.md',
     'docs/INSTALLATION_COMPONENTS.md','docs/COMFY_HI3D.md','docs/COMFY_HI3D_PROVENANCE.md',
     'docs/DIRECT3D_V3.md','docs/SPLIT_CHARACTER.md','docs/IMAGE_CLAY.md','docs/IMAGE_VIEWS.md',
     'docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png',
     'docs/screenshots/reference-clay-result-3.22.0.png',
+    'docs/screenshots/character-workshop-3.23.0.png','docs/screenshots/character-hands-3.23.0.png',
+    'docs/screenshots/character-retopology-3.23.0.png','docs/UNIRIG_MAC.md',
     'docs/screenshots/sculpt-workshop-3.19.0.png',
     'docs/screenshots/mara-hi3d-low-poly-pbr.png','docs/screenshots/mara-hi3d-low-poly-wireframe.png',
     ('docs/RELEASE_'+$taskPackage.version+'.md'))
@@ -97,7 +99,12 @@ $taskRequired+=@('installer/install_topos.py','installer/requirements-topos.txt'
     'face_refine_api.py','face_refine_engine.py','face_refine_geometry.py','face_refine_transfer.py','face_refine_worker.py',
     'face_projection.py','web/face-refine.js','web/face-relief-preview.js','web/face-crop.js','web/face-refine.css','docs/FACE_REFINEMENT.md')
 $taskRequired+=@('studio_release.py','web/release-notification.css','web/release-notification.js')
-$taskRequired+=@('requad_runtime.py','requad_worker.py','requad_blender.py','requad_restore.py','requad_shell.py','docs/REQUAD.md')
+$taskRequired+=@('requad_runtime.py','requad_worker.py','requad_blender.py','requad_restore.py','requad_shell.py','server_requad.py','docs/REQUAD.md')
+$taskRequired+=@('character_api.py','character_project.py','character_worker.py','character_geometry.py',
+    'character_hands.py','character_materials.py','character_blender.py','character_retopology.py','character_volume.py','character_bake.py','character_quality.py',
+    'character_uv.py','character_strands.py',
+    'web/character-workshop.js','web/character-workshop.css','web/character-viewer.js','web/character-fit.js',
+    'docs/CHARACTER_WORKSHOP.md')
 $taskRequired+=@('rig_refinement.py','rig_refinement_api.py','rig_refinement_worker.py',
     'web/rig-refinement.js','web/rig-refinement-viewer.js','web/rig-refinement.css')
 $taskRequired+=@('native_high_detail.py','native_recovery.py','native_high_detail_quant.py','native_high_detail_portable.py',
@@ -121,6 +128,8 @@ $taskRequired+=@('image_views.py','image_views_api.py','image_views_storage.py',
     'web/image-views.js','web/image-views.css','docs/IMAGE_VIEWS.md')
 $taskRequired+=@('docs/screenshots/reference-clay-3.22.0.png','docs/screenshots/reference-views-review-3.22.0.png')
 $taskRequired+=@('docs/screenshots/reference-clay-result-3.22.0.png')
+$taskRequired+=@('docs/screenshots/character-workshop-3.23.0.png','docs/screenshots/character-hands-3.23.0.png',
+    'docs/screenshots/character-retopology-3.23.0.png','docs/UNIRIG_MAC.md')
 $taskRequired+=@('installer/install_generation_profiles.py','installer/install_profile_high_detail.py',
     'installer/generation-profile-options.json')
 $taskRequired+=@('pixelartistry_comfy.py','installer/pixal_hd_comfy_sources.py','split_comfy.py','split_comfy_phases.py','split_comfy_nodes.py',

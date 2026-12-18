@@ -1,4 +1,4 @@
-"""Opt-in desktop ReQuad integration. Studio never imports the external extension."""
+"""Opt-in ReQuad capability. Only Blender imports the external extension."""
 import hashlib
 import os
 from pathlib import Path
@@ -50,7 +50,10 @@ def extension_directory():
     return directory
 
 
-def available():
+def available(workspace=None):
+    if workspace:
+        check = workspace.get('requad_allowed')
+        return bool(workspace.get('character_access') and callable(check) and check())
     if not os.environ.get('TRELLIS_REQUAD_DIR'):
         return False
     try:
@@ -60,13 +63,13 @@ def available():
         return False
 
 
-def _receipt(path):
+def _receipt(path, state=None):
     # Library archives may carry arbitrary .blend files and job metadata.
-    # Record hashes separately in Desktop state, outside all model folders.
+    # Keep receipts outside model folders, scoped to the current workspace.
     root = Path(__file__).resolve().parent
     output = Path(os.environ.get('TRELLIS_OUTPUT_DIR', root / 'outputs')).resolve()
     default = root / 'config/studio-state' if output == root / 'outputs' else output.with_name(output.name + '-state')
-    state = Path(os.environ.get('TRELLIS_STATE_DIR', default))
+    state = Path(state or os.environ.get('TRELLIS_STATE_DIR', default))
     with path.open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
     return state / 'requad-native' / digest
@@ -78,10 +81,10 @@ def record_native(path):
     receipt.touch()
 
 
-def trusted_native(path):
+def trusted_native(path, state=None):
     if path.is_symlink() or not path.is_file():
         return False
     try:
-        return _receipt(path).is_file()
+        return _receipt(path, state).is_file()
     except OSError:
         return False

@@ -1,6 +1,12 @@
 # Images for the next release
 
-Planned release: **3.22.0**. The following captures illustrate the image-preparation controls in Studio. Release notes link to the screenshots in the release's source commit.
+## 3.23.0 · Character Workshop
+
+The [release notes](RELEASE_3.23.0.md) show the head and neck controls, an optional hand fitting preview and the saved master with ReQuad settings. All three are direct Studio captures of the same example character. The hand preview is a separate edit and the retopology panel shows a requested target.
+
+## Previous release illustrations · 3.22.0
+
+The following captures illustrate the image-preparation controls in Studio.
 
 ## Clay preparation
 

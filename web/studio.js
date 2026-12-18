@@ -1,11 +1,11 @@
 import {faceSource, refinedFaceLabel} from './face-lineage.js';
-import {createStudioWorkbench} from './studio-workbench.js?v=quad-1';
+import {createStudioWorkbench} from './studio-workbench.js?v=character-4';
 import {createViewerLighting,createViewerStage} from './viewer-lighting.js?v=visual-refresh-2';
 import {createMaterialPreview} from './material-preview.js?v=studio-timing';
 import {createHologramViewer} from './hologram-viewer.js?v=visual-refresh-2';
 import {createGenerationWait} from './generation-wait.js?v=studio-visual-refinement';
 import {createGenerationMonitor} from './workflow-run.js?v=studio-full-graph-1';
-import {createStudioTools} from './studio-tools.js?v=studio-full-graph-1';
+import {createStudioTools} from './studio-tools.js?v=character-2';
 import {createAssetDetails,assetTypeName} from './asset-details.js?v=detail-study';
 import {createPrintCopy} from './print-copy.js?v=3.4.0';
 import {createAnimationStudio} from './animation-studio.js?v=automatic-rig-2';
@@ -201,7 +201,7 @@ try{
   const computeFrameInterval = 1000 / 15;
   let lastFrame = -Infinity;
   renderer.setAnimationLoop(now => {
-    if (document.hidden || textureOpen || $('compareDialog')?.open || $('textureProjection')?.open ||
+    if (document.hidden || textureOpen || $('compareDialog')?.open || $('textureProjection')?.open || $('characterWorkshop')?.open ||
         document.body.classList.contains('library-mode') || workspace.querySelector('.workflow-graph-panel')) return;
     if (busy && now - lastFrame < computeFrameInterval) return;
     lastFrame = now;
@@ -283,7 +283,7 @@ function fit(angle) {
 }
 let quadWire=null;
 async function loadQuadWire(job,owner){
- if(job.settings.source_kind!=='requad'||!job.result?.quad_edges)return;
+ if(!['requad','character_copy'].includes(job.settings.source_kind)||!job.result?.quad_edges)return;
  try{
   const response=await fetch('/api/jobs/'+job.id+'/requad/edges');
   if(!response.ok)return;
@@ -292,7 +292,7 @@ async function loadQuadWire(job,owner){
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bytes),3));
   quadWire=new THREE.LineSegments(geom,new THREE.LineBasicMaterial({color:0x12202a,depthWrite:false,toneMapped:false}));
-  quadWire.name='ReQuad topology';
+  quadWire.name='Native quad topology';
   quadWire.raycast=()=>{};
   quadWire.visible=false;
   quadWire.renderOrder=2;
@@ -303,7 +303,7 @@ async function loadQuadWire(job,owner){
 function materials(){
  const mode=$('materialMode').value;
  if(quadWire)quadWire.visible=wire;
- $('wireframe').title=quadWire?'Show editable ReQuad edges':'Wireframe';
+ $('wireframe').title=quadWire?'Show editable quad edges':'Wireframe';
  hologramViewer?.setModel(model,mode==='hologram');
  viewerStage?.setVisible(!!model);
  const badge=viewport.querySelector('.viewport-badge>span:last-child');
@@ -477,7 +477,8 @@ function renderSelected(){
   $('modelTitle').textContent=nameOf(j);const terrain=j.settings.asset_type==='terrain_unity',external=['imported','rigged','print'].includes(j.settings.asset_type),pixal=j.settings.engine==='pixal3d';
   const pixalSingle=pixal&&(j.settings.view_mode==='single'||j.settings.pipeline_type==='pixal3d_1024_monoview');
   const faceLabel=refinedFaceLabel(j.settings);
-  const externalLabel=j.settings.source_kind==='requad'?'REQUAD · TOPOLOGY':{print:'3D PRINT COPY',rigged:'RIG & ANIMATION',imported:'IMPORTED MODEL'}[j.settings.asset_type];
+  const externalLabel=({requad:'REQUAD · TOPOLOGY',character_master:'CHARACTER · MASTER HD',character_copy:'CHARACTER · GAME COPY'})[j.settings.source_kind]
+    ||{print:'3D PRINT COPY',rigged:'RIG & ANIMATION',imported:'IMPORTED MODEL'}[j.settings.asset_type];
   const engineLabel=faceLabel || externalLabel || (terrain?'PROCEDURAL TERRAIN':workflow?`${workflowEngine} · ${resolutionOf(j)}³`
     :pixalSingle?'PIXAL3D · SINGLE IMAGE':pixal?`PIXAL3D · ${j.settings.views?.length||0} VIEWS`:`TRELLIS.2 · ${resolutionOf(j)}³`);
   $('engineLabel').textContent=engineLabel;
@@ -1071,7 +1072,13 @@ materialPreview = createMaterialPreview($('prepareModel'), () => {
   setView(false);
   if ($('materialMode').value !== 'pbr') viewport.querySelector('[data-material="pbr"]').click();
 });
-document.querySelector('.journal').addEventListener('toggle',refreshLog);await refresh();const entry=new URLSearchParams(location.search),entryModel=entry.get('model');if(entryModel&&records.some(j=>j.id===entryModel))selectJob(entryModel);if(entry.get('workspace')==='animation')openAnimationStudio();if(entry.get('workspace')==='details'&&jobOf())openDetails(jobOf());const comparison=records.find(j=>j.id===entry.get('compare')&&j.state==='done');if(comparison&&jobOf()?.state==='done')studioTools.compare.open(jobOf(),comparison);setInterval(refresh,3000);
+document.querySelector('.journal').addEventListener('toggle',refreshLog);await refresh();const entry=new URLSearchParams(location.search),entryModel=entry.get('model');if(entryModel&&records.some(j=>j.id===entryModel))selectJob(entryModel);if(entry.get('workspace')==='animation')openAnimationStudio();if(entry.get('workspace')==='details'&&jobOf())openDetails(jobOf());
+if(entry.get('workspace')==='character'&&entryModel===jobOf()?.id)workbench.openCharacter(jobOf(),entry.get('resume')==='1');
+const comparison=records.find(j=>j.id===entry.get('compare')&&j.state==='done');
+if(entry.get('workspace')!=='character'&&comparison&&jobOf()?.state==='done'&&(!entryModel||entryModel===jobOf().id)){
+ studioTools.compare.open(jobOf(),comparison);
+}
+setInterval(refresh,3000);
 
 function setupClips(gltf){
  clips=gltf.animations;mixer=clips.length?new THREE.AnimationMixer(model):null;

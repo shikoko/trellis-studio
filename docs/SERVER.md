@@ -108,6 +108,15 @@ Users can select **Usage** from the account menu. The server queue schedules
 jobs across accounts. Disabling an account blocks sign-in and keeps its library.
 Administrators can adjust quotas and credits from **Administration**.
 
+The experimental [Character Workshop](CHARACTER_WORKSHOP.md) is available to
+administrators in their own library. Assemblies and retopology jobs run in
+the server queue with storage reservations. Adaptive and QuadriFlow use the
+host Blender installation. For **Prepare → ReQuad** and the Workshop's
+**ReQuad · Organic** engine, place the [official ReQuad ZIP](REQUAD.md#server-setup)
+in the Server data directory under `extensions/`. Open **Administration →
+Extensions** to verify and enable it. Only administrators can use it.
+The default is off. Server ignores Desktop's extension directory.
+
 ## Connect a script or MCP client
 
 Create a personal key in **My account → Security → API keys**. The key

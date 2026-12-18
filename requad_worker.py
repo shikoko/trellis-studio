@@ -1,8 +1,9 @@
-"""ReQuad jobs for the local Workshop. GLB previews accompany native Blender meshes."""
+"""Queued ReQuad jobs. GLB previews accompany native Blender meshes."""
 from pathlib import Path
 import json
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 import traceback
 
@@ -14,10 +15,11 @@ ROOT = Path(__file__).resolve().parent
 MIN_QUADS, MAX_QUADS = 100, 100000
 
 
-def inspect_source(path):
+def inspect_source(path, *, check_extension=True):
     if not find_blender():
         raise ValueError('Install or configure Blender before using ReQuad.')
-    extension_directory()
+    if check_extension:
+        extension_directory()
     data = validate_glb(path)
     if data.get('skins') or data.get('animations'):
         raise ValueError('Select the original unrigged model. Remesh it before rigging.')
@@ -51,12 +53,16 @@ def run(job):
     try:
         state('running', 'Preparing mesh for ReQuad', 8)
         settings=json.loads((job/'settings.json').read_text())
-        info=inspect_source(job/'source.glb')
         command = [str(find_blender()), '--background', '--factory-startup', '--disable-autoexec',
                    '--python-exit-code','1','--python',str(ROOT/'requad_blender.py'),'--',str(job)]
-        state('running', 'ReQuad · rebuilding topology', 30)
-        with owned_process(command, cwd=ROOT, stdout=sys.stdout, stderr=subprocess.STDOUT) as child:
-            code=child.process.wait(timeout=2400)
+        with TemporaryDirectory(prefix='.rq-', dir=job) as temp:
+            if settings.get('server_workspace'):
+                from server_requad import prepare_worker
+                prepare_worker(Path(temp)/'extension')
+            info=inspect_source(job/'source.glb')
+            state('running', 'ReQuad · rebuilding topology', 30)
+            with owned_process(command, cwd=ROOT, stdout=sys.stdout, stderr=subprocess.STDOUT) as child:
+                code=child.process.wait(timeout=2400)
         if code:
             reason=job/'requad-error.json'
             if reason.is_file():
@@ -71,6 +77,8 @@ def run(job):
         settings.update({key:result[key] for key in ('height_m','triangles','texture_size','quads') if key in result})
         write(job/'settings.json',settings)
         write(job/'result.json',result)
+        if settings.get('server_workspace'):
+            (job/'source.glb').unlink(missing_ok=True)
         state('done',f"ReQuad · {result['quads']:,} quads",100,result=result)
     except Exception as exc:
         traceback.print_exc()

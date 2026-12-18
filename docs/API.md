@@ -722,3 +722,22 @@ edition's OpenAPI contract for the full list of exposed v1 operations.
 Studio also offers temporary clay and complementary-view image edits through its authenticated `/api/image-clay` and `/api/image-views` UI routes. They reuse the installed FLUX texture weights, share the computation queue and do not create 3D model cards. They are separate from v1 model-generation requests. In Create, the clay fills its slot for comparison; generated views require explicit selection in the review before being applied. Neither starts 3D generation automatically. [Clay reference workflow and HTTP routes](IMAGE_CLAY.md) · [Generated views and HTTP routes](IMAGE_VIEWS.md).
 
 Review printability, deformation and game readiness in the target tools.
+
+## Character Workshop
+
+[Character Workshop](CHARACTER_WORKSHOP.md) is available on Desktop and in the Server administrator's own library. Check `character_workshop` in `GET /api/status` before displaying controls. On Server the same authentication and library boundaries apply to both source models and all derived files.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/models/{id}/character` | Inspect an unrigged static source. Returns the SHA-256 digest, counts, Blender and ReQuad availability, GLB URL and saved recipe when available. |
+| GET | `/api/v1/character/schema` | Read the JSON Schema including nested placement, skin and topology options. |
+| POST | `/api/v1/character/validate` | Validate a draft of up to 64 KiB and fill defaults. No model is created. |
+| GET | `/api/v1/character/hand?shape={url-encoded-json}` | Preview a hand in wrist coordinates. Binary little-endian uint32 vertex count, then six float32 values per vertex for XYZ and RGB, then uint32 triangle indices. With `charts=true`, the `X-Character-UV` header is 1 and two float32 UV coordinates per index follow the index array. Divide the remaining bytes after the vertex data by 12 for the index count in this mode. |
+| GET | `/api/v1/character/hand/detail.png` | Shared neutral 1024 px hand detail atlas for use with the vertex tints and corner UVs. |
+| POST | `/api/v1/models/{id}/character` | Build a new master or optimize the saved model. HTTP 202 returns the job ID, parent ID and status URL. |
+
+Use the `project` object from **Save project** for assembly. For the body, positions are in units of its original height from the floor, centred on X and Z in Y-up glTF coordinates. Rotations use XYZ degrees. Supply `body_sha256`, `height_m`, and at least one of `head`, `left` and `right`. A separate head needs its own ID and SHA-256. A changed input is rejected with HTTP 409.
+
+For retopology, inspect the saved master and submit a fresh recipe to its own model route. Use its digest as `body_sha256` and its height as `height_m`. Omit the assembly parts and set `optimize`, for example `{"method":"quadriflow","triangles":150000,"resolution":2048,"regional_atlases":true}`. The other methods are `adaptive` and `requad`. Check the inspection response for `requad: true`. On Server, only administrators can use [the verified extension](REQUAD.md#server-setup) in their own library. A quad solver always generates new UVs and bakes the materials.
+
+Poll `GET /api/v1/jobs/{id}` until completion. Use the existing job cancellation route if needed. The GLB is available through the normal model file route. Check the result's seam, topology and transfer reports and review the actual mesh before using it for rigging.

@@ -96,7 +96,8 @@ class Workspace:
     def pending(self,identifier):return any(i['id']==identifier and not i.get('cancelled') for i in self.queue['items'])
     def ordered(self):return sorted(self.queue['items'],key=lambda i:(-i['priority'],i['created']))
 
-SNAPSHOT_FILES=('model.glb','model.blend','settings.json','metadata.json','result.json','physics.json','lod-manifest.json','motion-report.json','presentation.json')
+SNAPSHOT_FILES=('model.glb','model.blend','settings.json','metadata.json','result.json','physics.json','lod-manifest.json','motion-report.json','presentation.json',
+                'character.json','requad-edges.bin','requad-source.blend')
 SNAPSHOT_DIRS=('LODs','Collisions','Presentation')
 def snapshot_bytes(folder):
     folder=Path(folder)

@@ -265,6 +265,11 @@ def _clean(vertices, faces):
 def _coverage(glb, hit_path, size):
     data, binary = read(glb)
     primitive = data['meshes'][0]['primitives'][0]
+    return primitive_coverage(data, binary, primitive, hit_path, size)
+
+
+def primitive_coverage(data, binary, primitive, hit_path, size):
+    """Measure an atlas shared by one exported primitive against its unpadded hit map."""
     faces = accessor(data, binary, primitive['indices']).reshape(-1, 3)
     uv = accessor(data, binary, primitive['attributes']['TEXCOORD_0'])
     cover = Image.new('L', (size, size), 0)

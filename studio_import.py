@@ -109,7 +109,7 @@ def reduction_mesh_info(path):
 
 def copy_version(source, destination):
     """A new version of an imported model preserves its source, rig and clips."""
-    for filename in ('model.glb', 'model.blend', 'requad-source.blend', 'requad-edges.bin', 'model.stl', 'print-report.json', 'input.png', 'result.json', 'physics.json', 'lod-manifest.json', 'motion-report.json', 'presentation.json'):
+    for filename in ('model.glb', 'model.blend', 'requad-source.blend', 'requad-edges.bin', 'character.json', 'model.stl', 'print-report.json', 'input.png', 'result.json', 'physics.json', 'lod-manifest.json', 'motion-report.json', 'presentation.json'):
         if (source/filename).is_file(): shutil.copy2(source/filename, destination/filename)
     for dirname in ('LODs', 'Collisions', 'Presentation'):
         if (source/dirname).is_dir(): shutil.copytree(source/dirname, destination/dirname)

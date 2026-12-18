@@ -8,7 +8,7 @@
   <title>TRELLIS Studio · Server</title>
   <link rel="icon" type="image/svg+xml" href="/web/trellis-mark.svg">
   <link rel="stylesheet" href="/web/server.css?v=studio-visual-refresh">
-  <script type="module" src="/web/server.js?v=3.4.0"></script>
+  <script type="module" src="/web/server.js?v=requad-admin-1"></script>
 </head>
 <body class="server-page">
   <a class="server-skip" href="#server-main">Skip to content</a>
@@ -237,6 +237,7 @@ TRELLIS_API_TOKEN=&lt;your-api-key&gt;</code></pre>
       <button id="tab-users" type="button" role="tab" aria-controls="panel-users" aria-selected="true" data-tab="users">Users <span id="pending-count" class="server-counter" hidden></span></button>
       <button id="tab-queue" type="button" role="tab" aria-controls="panel-queue" aria-selected="false" data-tab="queue">Server queue</button>
       <button id="tab-audit" type="button" role="tab" aria-controls="panel-audit" aria-selected="false" data-tab="audit">Audit log</button>
+      <button id="tab-extensions" type="button" role="tab" aria-controls="panel-extensions" aria-selected="false" data-tab="extensions">Extensions</button>
     </div>
     <section id="panel-users" role="tabpanel" aria-labelledby="tab-users" class="server-panel server-admin-panel">
       <div class="server-table-toolbar">
@@ -255,6 +256,20 @@ TRELLIS_API_TOKEN=&lt;your-api-key&gt;</code></pre>
     <section id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" class="server-panel server-content-panel" hidden>
       <h2>Audit log</h2><p class="server-muted">Account creation, access changes, and quota adjustments.</p>
       <div id="audit-list" class="server-activity"></div>
+    </section>
+    <section id="panel-extensions" role="tabpanel" aria-labelledby="tab-extensions" class="server-panel server-content-panel" hidden>
+      <div class="server-section-heading">
+        <div>
+          <h2>ReQuad <span id="requad-version" class="server-muted"></span></h2>
+          <p class="server-muted">Only administrators can run ReQuad in Prepare and Character Workshop. Blender runs the extension on this server.</p>
+        </div>
+        <span id="requad-status" role="status" class="server-chip">Checking…</span>
+      </div>
+      <p id="requad-notice" class="server-notice" role="status" hidden></p>
+      <div class="server-actions server-activity">
+        <button id="requad-check" type="button" class="server-secondary">Check again</button>
+        <button id="requad-toggle" type="button" class="server-primary" aria-describedby="requad-status requad-notice" disabled>Enable ReQuad</button>
+      </div>
     </section>
     <p id="admin-notice" class="server-notice" role="status" hidden></p>
     <dialog id="user-dialog" class="server-dialog" aria-labelledby="user-dialog-title">
